@@ -127,6 +127,9 @@ def _schema(job):
     def ref(indices):
         return {"type": "integer", "enum": sorted(indices)}
 
+    if job.get("fixed"):
+        fields = {name: text for name in job["fixed"]}
+        return obj(goal=text, captions=obj(**fields))
     step = obj(end=ref(job["allowed"]), label=text)
     stage = obj(title=text, summary=text, steps=array(step))
     fields = dict(goal=text, stages=array(stage), next=text)
@@ -356,6 +359,19 @@ def _decode(job, answer):
     if not isinstance(answer, str) or len(answer) > 10000:
         raise ValueError("Malformed response")
     data = json.loads(answer)
+    if job.get("fixed"):
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"goal", "captions"}
+            or not isinstance(data["captions"], dict)
+            or set(data["captions"]) != set(job["fixed"])
+        ):
+            raise ValueError("Unexpected captions")
+        groups = [
+            [title, _valid_text(data["captions"][key], 190), steps]
+            for key, (title, _, steps) in job["fixed"].items()
+        ]
+        return dict(goal=_valid_text(data["goal"], 100), groups=groups, next="", updates=[])
     if not isinstance(data, dict) or set(data) - {"stages", "goal", "next", "updates"}:
         raise ValueError("Unexpected response")
     stages = data.get("stages")
@@ -462,9 +478,41 @@ def _reviewed_prefix(items):
             parts[-1][0] = n
         else:
             parts.append([n, step])
-    # All turns already have labels. Request their overview using those
-    # short labels, without retransmitting historical conversation text.
-    return []
+    return groups
+
+
+def _reviewed_job(row, items, marks, groups):
+    # Only the known labels are needed to describe an already reviewed map.
+    # Bind captions to its actual groups even if they exceed the usual 5.
+    fixed = {"s" + str(n): g for n, g in enumerate(groups, 1)}
+    if len(fixed) > MAX_SAMPLE:
+        return None
+    guide = (
+        "These are reviewed stages [title, steps, last turn state]. "
+        "State a goal under 80 characters and one factual caption per stage under 135 characters. "
+        "Describe the work without inferring outcomes. No names, paths, links, quotes or markup.\n"
+    )
+    for limit in (4, 2):
+        payload = {
+            k: [title, [part[1] for part in _sample(steps, limit)], items[steps[-1][0] - 1][1]["state"]]
+            for k, (title, _, steps) in fixed.items()
+        }
+        prompt = guide + _compact(payload)
+        if len(prompt.encode()) <= MAX_PROMPT:
+            return dict(
+                id=row["id"],
+                marks=marks,
+                prompt=prompt,
+                fixed=fixed,
+                previous=[],
+                notes=set(),
+                history={},
+                evidence={},
+                sampled=any(len(g[2]) > limit for g in groups),
+                lastUpdates=items[-1][1]["updates"],
+                state=items[-1][1]["state"],
+            )
+    return None
 
 
 def _retained(record, marks, items):
@@ -509,11 +557,18 @@ def _saved_updates(record, items, through):
 
 
 def _prepare(row, items, marks, record):
+    if record and marks == record["marks"]:
+        return None
     retained = _retained(record, marks, items)
     prefix = min(retained, len(items) - 1) if record and retained == len(items) else retained
     previous = _cut(record["groups"], prefix, True) if prefix else []
     if not previous and not record:
         previous = _reviewed_prefix(items)
+        if previous and previous[-1][2][-1][0] == len(items):
+            fixed = _reviewed_job(row, items, marks, previous)
+            if fixed:
+                return fixed
+            previous = []
     offset = previous[-1][2][-1][0] if previous else 0
     if offset >= len(items):
         return None

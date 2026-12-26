@@ -881,7 +881,7 @@ function mindDetails(node, r) {
   } else if (node.latest) {
     copy = r.pulse || r.reply || z?.excerpt || s?.summary || ''
     meta =
-      (r.portable && s?.source === 'Terra Medium'
+      (r.portable && s?.source === 'Terra Medium' && !s.earlier
         ? 'Terra Medium · Stage summary'
         : r.reply
           ? 'Latest reply'

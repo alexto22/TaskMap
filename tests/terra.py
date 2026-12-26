@@ -160,6 +160,34 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.row["turns"][0]["stage"], "Interim")
         self.assertEqual(self.row["turns"][1]["stage"], "Prepare trail maps")
 
+    def test_reviewed_stage_boundaries_and_captions(self):
+        self.items = turns(140)
+        for i, (_, item) in enumerate(self.items):
+            item["reviewed"] = ["Map area " + str(i // 20 + 1), "Check trail " + str(i + 1)]
+        marks = t._snapshot(self.items)
+        job = t._prepare(dict(id="p1"), self.items, marks, None)
+        keys = ["s" + str(i) for i in range(1, 8)]
+        self.assertEqual(t._schema(job)["properties"]["captions"]["required"], keys)
+        self.assertNotIn("scenic loop", job["prompt"])
+        self.assertNotIn("Choose walking", job["prompt"])
+        captions = {k: "Check trail markers in area " + str(i) for i, k in enumerate(keys, 1)}
+        with self.assertRaises(ValueError):
+            t._decode(job, json.dumps(dict(goal="Check trail markers", captions={"s1": "Partial caption"})))
+        self.custom = lambda client, prompt: json.dumps(
+            dict(goal="Map trails in seven areas", captions=captions)
+        )
+        self.assertEqual(self.tick(), "working")
+        self.assertEqual(self.tick(3), "current")
+        self.assertEqual(
+            [i for i, r in enumerate(self.row["turns"], 1) if r.get("caption")], list(range(20, 141, 20))
+        )
+        self.assertEqual(self.row["turns"][-1]["caption"], captions["s7"])
+        self.assertEqual(self.row["terra"]["covered"], 140)
+        self.manager = self.start()
+        self.assertIsNone(t._prepare(dict(id="p1"), self.items, marks, self.manager.records["p1"]))
+        self.assertEqual(self.tick(900), "current")
+        self.assertEqual(len(self.calls), 1)
+
     def test_matching_progress_survives_a_new_update_and_a_new_turn(self):
         self.items = turns(1)
         t1 = self.items[0][1]
