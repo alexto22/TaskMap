@@ -1,0 +1,140 @@
+// Exercise the exact downloaded code on synthetic data in an isolated profile.
+const { chromium } = require('playwright'),
+  fs = require('node:fs'),
+  path = require('node:path'),
+  os = require('node:os'),
+  assert = require('node:assert/strict'),
+  { pathToFileURL } = require('node:url'),
+  { execFileSync } = require('node:child_process')
+;(async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'Task Map test '))
+  const env = { ...process.env, HOME: base, CODEX_HOME: path.join(base, 'settings') }
+  const py = (...args) =>
+    execFileSync(process.env.PYTHON || 'python3', ['-I', '-B', ...args], {
+      env,
+      encoding: 'utf8',
+      timeout: 50000,
+    })
+  const helper = path.join(base, 'custom location.py')
+  const site = fs.readFileSync(path.join(__dirname, '../dist/index.html'), 'utf8')
+  const code = site.split('id="mapExporter">')[1].split('</script>')[0]
+  fs.writeFileSync(helper, code)
+  const fixture =
+    'import sys;sys.path.insert(0,sys.argv[1]);import exporter as f;from pathlib import Path;root=Path.home();'
+  const branch = py('-c', fixture + 'print(f.setup(root)[1])', __dirname).trim()
+  const b = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  })
+  let driver = helper
+  const run = (op) => py(driver, op, '--no-open')
+  try {
+    // Capture the macOS handoff without taking focus or modifying a user's Chrome session.
+    const launch = py(
+      '-c',
+      `import runpy,sys,subprocess
+from unittest.mock import patch
+ns=runpy.run_path(sys.argv[1])
+sys.argv=[sys.argv[1],'--setup']
+with patch.object(sys,'platform','darwin'), patch.object(subprocess,'run') as open_chrome:
+    open_chrome.return_value.returncode=0
+    ns['main']()
+    cmd=open_chrome.call_args[0][0]
+    assert cmd[:-1]==['/usr/bin/open','-g','-a','Google Chrome']
+    print(cmd[-1])`,
+      helper,
+    )
+    assert.match(launch, /Verified live updates/)
+    const root = path.join(base, '.task-map', fs.readdirSync(path.join(base, '.task-map'))[0])
+    const status = () => JSON.parse(fs.readFileSync(path.join(root, 'status.json')))
+    const first = status()
+    assert.equal(launch.trim().split('\n').at(-1), first.output)
+    driver = first.helper
+    fs.unlinkSync(helper)
+    assert.equal(fs.readFileSync(driver, 'utf8'), code)
+    assert.equal(fs.statSync(root).mode & 0o077, 0)
+    assert(!fs.readFileSync(path.join(root, 'pulse.html'), 'utf8').includes('sentinel'))
+    const p = await b.newPage()
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('request', (r) => {
+      if (!r.url().startsWith('file:')) errors.push('Unexpected request')
+    })
+    p.on('console', (m) => {
+      if (m.type() === 'error') console.log(m.text().slice(0, 140))
+    })
+    p.setDefaultTimeout(8500)
+    const view = (t) => p.getByText(t, { exact: false }).first().waitFor()
+    await p.goto(pathToFileURL(first.output).href)
+    await view('Travel guide')
+    assert.equal(await p.innerText('#syncText'), 'Live')
+    await p.click('[data-page=custom]')
+    await view('Fork at turn 69')
+    await view('10 turns')
+    const size = await p.evaluate(() => history.length)
+    const checks = await p.evaluate(async () => {
+      const doc = {
+        taskMap: 1,
+        generatedBy: 'task-map-local-v1',
+        live: true,
+        captured: Date.now() / 1000,
+        threads: ['a', 'b'].map((id, i) => ({ id, pinned: i === 0, turns: [{ state: 'done' }] })),
+      }
+      let raw
+      const source = portableSource({ reader: async () => raw })
+      const invalid = async (data) => {
+        raw = JSON.stringify(data)
+        try {
+          await source.open()
+          return false
+        } catch {
+          return true
+        }
+      }
+      const stopped = await invalid({ ...doc, live: false }),
+        stale = await invalid({ ...doc, captured: doc.captured - 100 })
+      raw = JSON.stringify(doc)
+      await source.open()
+      const pins = async () => (await source.api('state')).filePins
+      const old = await pins()
+      doc.threads.forEach((t) => (t.pinned = !t.pinned))
+      raw = JSON.stringify(doc)
+      const changed = await pins()
+      raw = 'broken'
+      const preserved = await pins(),
+        unavailable = source.info().paused
+      raw = JSON.stringify(doc)
+      await pins()
+      return [stopped, stale, old, changed, preserved, unavailable, source.info().live]
+    })
+    assert.deepEqual(checks, [true, true, ['map-a'], ['map-b'], ['map-b'], true, true])
+    fs.appendFileSync(
+      branch,
+      py('-c', fixture + "print(f.end('x10',9090)+f.start('x11',9100),end='')", __dirname),
+    )
+    await view('11 turns')
+    assert.equal(await p.evaluate(() => history.length), size)
+    console.log('Chrome followed a new turn on the fork without navigation.')
+    assert.match(run('--setup'), /Verified live updates/)
+    assert.equal(status().instance, first.instance)
+    assert.equal(status().output, first.output)
+    assert.match(run('--stop'), /stopped/)
+    await p.waitForFunction(() => document.querySelector('#syncText').textContent === 'Paused')
+    await view('11 turns')
+    assert.match(run('--setup'), /Verified live updates/)
+    await p.waitForFunction(() => document.querySelector('#syncText').textContent === 'Live')
+    await view('11 turns')
+    assert.equal(await p.evaluate(() => history.length), size)
+    assert.deepEqual(errors, [])
+    console.log('Setup reuse, stop, automatic reconnection and network isolation passed.')
+  } finally {
+    try {
+      run('--stop')
+    } finally {
+      await b.close()
+      fs.rmSync(base, { recursive: true, force: true })
+    }
+  }
+})().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

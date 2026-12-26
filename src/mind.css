@@ -1,0 +1,987 @@
+/* Editing affordances stay outside the text buttons. */
+.homeIntro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.homeIntro .pinSource {
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.homeIntro .titles {
+  flex: none;
+}
+.childOpts {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.childOpts .icon {
+  width: 24px;
+  height: 22px;
+  display: flex;
+  justify-content: center;
+  background: var(--paper);
+  box-shadow: -5px 0 6px var(--paper);
+  border-radius: 7px;
+}
+.childOpts .icon:hover {
+  background: var(--lite);
+  color: var(--ink);
+}
+:is(.slot, .childStep, .mapPoint):is(:hover, :focus-within) .childOpts,
+.childOpts:focus-within {
+  opacity: 1;
+}
+.dockMenu {
+  display: inline-flex;
+}
+.childStep {
+  position: relative;
+  min-width: 144px;
+  width: clamp(145px, 18vw, 230px);
+  display: flex;
+  align-items: stretch;
+}
+.childStep .stepNode {
+  width: 100%;
+  min-width: 0;
+}
+.childStep + .childStep:before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: clamp(16px, 2.4vw, 34px);
+  border-top: 1.5px solid color-mix(in srgb, var(--good) 46%, transparent);
+}
+.foldedSlot,
+.foldedLane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#lanes .lane:has(.foldedLane) {
+  grid-template-columns: 24% minmax(0, 1fr);
+}
+.foldedLane {
+  justify-content: flex-start;
+  gap: 16px;
+}
+.laneLatest {
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.laneLatest .status {
+  margin: 0;
+}
+#lanes .lane .slot .compactNode,
+.childStep .compactNode {
+  border-radius: 24px;
+  min-height: 30px !important;
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 6px 11px !important;
+  color: var(--tone);
+  justify-content: center;
+  max-height: 38px;
+  background: var(--paper);
+}
+.compactNode svg {
+  height: 14px;
+  width: 14px;
+}
+.childStep.foldedSlot {
+  min-width: 95px;
+  width: auto;
+}
+.childStep.foldedSlot .compactNode {
+  align-self: center;
+}
+.childStep.foldedSlot + .childStep:before {
+  border-color: var(--line);
+}
+#lanes .lane .foldedLane .compactNode {
+  color: var(--muted);
+  flex: none;
+}
+#lanes .lane .slot .compactNode:hover,
+.childStep .compactNode:hover {
+  background: var(--lite);
+  border-color: var(--tone);
+}
+@media (max-width: 970px) {
+  .homeIntro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .homeIntro .pinSource {
+    padding: 1px 0;
+  }
+}
+@media (max-width: 680px) {
+  #workspace[data-page='home'] #toolbar {
+    position: relative;
+    align-items: flex-start;
+    padding-bottom: 29px;
+  }
+  .homeIntro .titles {
+    padding-top: 5px;
+  }
+  .homeIntro .titles small {
+    display: inline;
+    font-size: 11.5px !important;
+  }
+  .homeIntro .pinSource {
+    position: absolute;
+    left: 14px;
+    bottom: 6px;
+    max-width: calc(100% - 28px);
+    font-size: 11px;
+  }
+  .foldedLane {
+    padding: 4px 8px;
+    gap: 9px;
+  }
+  .laneLatest {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 12px;
+  }
+  #lanes .lane .foldedSlot {
+    justify-content: start;
+  }
+  #lanes .lane .slot .compactNode {
+    border-color: var(--line);
+  }
+  #lanes .childOpts {
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 1;
+  }
+  #lanes .childOpts .icon {
+    background: none;
+    box-shadow: none;
+  }
+  #lanes .lane .slot .node:not(.compactNode) {
+    padding-right: 31px;
+  }
+  .childStep {
+    min-width: 145px;
+  }
+}
+@media (hover: none) {
+  .childOpts {
+    opacity: 1;
+  }
+  .childStep .stepNode .label,
+  .mapPoint .pointName {
+    padding-right: 16px;
+  }
+}
+@media (max-width: 382px) {
+  .homeIntro .titles small {
+    display: none;
+  }
+}
+
+/* Single-project map. Keep names on the tree and longer text in the footer. */
+#workspace[data-page='custom'] #toolbar {
+  display: block;
+  padding: 0;
+}
+.mapHeading {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.mapProjects,
+.mindHeading,
+.mindDetails {
+  display: flex;
+  align-items: center;
+  max-width: 1550px;
+  margin: auto;
+  gap: 18px;
+  padding: 0 clamp(20px, 3.2vw, 50px);
+}
+.mapProjects {
+  gap: 14px;
+  min-height: 49px;
+}
+.projectSearch,
+.projectTab {
+  white-space: nowrap;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.3;
+  height: 31px;
+  border-radius: 8px;
+}
+.projectSearch {
+  font-weight: 540;
+  padding: 5px 9px;
+  margin-left: -8px;
+}
+.projectSearch svg {
+  color: var(--muted);
+}
+#projectTabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+  overflow: auto;
+  padding: 8px 4px;
+  scrollbar-width: none;
+  flex: 1;
+}
+#projectTabs::-webkit-scrollbar {
+  display: none;
+}
+.mapProjects:before {
+  content: '';
+  height: 19px;
+  border-left: 1px solid var(--line);
+  order: 1;
+}
+#projectTabs {
+  order: 2;
+}
+.projectTab.ellipsis {
+  display: block;
+  max-width: 235px;
+  font-weight: 480;
+  padding: 5px 11px;
+  color: var(--muted);
+  font-size: 12.7px;
+}
+.projectTab.active:before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: 2px;
+  margin-right: 6px;
+}
+.projectTab:hover,
+.projectSearch:hover,
+.parentMap:hover {
+  background: var(--lite);
+  color: var(--ink);
+}
+.projectTab[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  color: var(--ink);
+  font-weight: 565;
+}
+.mindHeading {
+  padding-top: 13px;
+  padding-bottom: 4px;
+  justify-content: space-between;
+  min-height: 51px;
+}
+.mindHeading .actions,
+.mindTitle,
+.detailHeading,
+.detailActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mindHeading .actions,
+.detailActions {
+  gap: 5px;
+  flex: none;
+}
+.mindHeading .actions .icon {
+  width: 31px;
+  height: 31px;
+}
+.mindHeading .jumpLatest {
+  gap: 7px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+}
+.jumpLatest .liveMark {
+  color: var(--run);
+}
+.mindTitle {
+  min-width: 0;
+}
+.mindTitle h1 {
+  min-width: 0;
+  max-width: min(48vw, 580px);
+  font-weight: 620;
+  line-height: 1.3;
+}
+.mindTitle small,
+.parentMap {
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 12.5px !important;
+}
+.parentMap {
+  display: block;
+  max-width: min(31vw, 350px);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 6px;
+  border-radius: 6px;
+}
+.parentMap svg {
+  width: 14px;
+  vertical-align: -4px;
+  margin-right: 5px;
+}
+#mindTree {
+  --room: 100vw;
+  --gap: clamp(35px, calc(var(--room) * 0.05), 82px);
+  --unit: calc((var(--room) - var(--gap) * 3 - clamp(50px, calc(var(--room) * 0.072), 104px)) / 4);
+  --height: 66px;
+  --vspace: 13px;
+  --ispace: 9px;
+  position: relative;
+  display: flex;
+  min-height: 100%;
+  width: max-content;
+  min-width: 100%;
+  padding: 15px 22px 21px;
+  isolation: isolate;
+}
+#mindTree.snug {
+  --height: 58px;
+  --vspace: 10px;
+  --ispace: 7px;
+}
+.treeBody {
+  margin: auto;
+  position: relative;
+}
+.twig,
+.twigs {
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  flex: none;
+  position: relative;
+}
+.twigs {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ispace);
+}
+.t-goal > .twigs {
+  gap: var(--vspace);
+}
+.mapPoint {
+  border-radius: 12px;
+  width: calc(var(--unit) * 0.98);
+  position: relative;
+  border: 1px solid var(--line);
+  box-shadow: var(--smallshadow);
+  background: var(--paper);
+  flex: none;
+}
+.t-goal > .mapPoint {
+  width: calc(var(--unit) * 0.97);
+}
+.t-step > .mapPoint {
+  width: calc(var(--unit) * 1.1);
+}
+.t-branch > .mapPoint,
+.t-next > .mapPoint,
+.t-plan > .mapPoint {
+  width: calc(var(--unit) * 0.95);
+}
+.pointMain {
+  width: 100%;
+  padding: 10px 14px;
+  min-height: var(--height);
+  border-radius: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.pointName {
+  font-weight: 515;
+  letter-spacing: -0.12px;
+  font-size: 14px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mapPoint .status {
+  margin-top: 5px;
+  font-weight: 470;
+}
+.mapPoint .status svg {
+  flex-shrink: 0;
+}
+.pointType {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  font-weight: 520;
+  letter-spacing: 0.04px;
+  margin-bottom: 3px;
+}
+.t-goal > .mapPoint .pointMain {
+  padding: 15px 17px;
+}
+
+.t-goal > .mapPoint .pointType {
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.t-goal > .mapPoint .status {
+  margin-top: 9px;
+  color: var(--muted);
+}
+.t-stage > .mapPoint .pointName {
+  font-weight: 560;
+  font-size: 14.5px;
+}
+.t-step > .mapPoint .pointName,
+.t-branch > .mapPoint .pointName,
+.t-plan > .mapPoint .pointName {
+  font-size: 14px;
+  font-weight: 505;
+  letter-spacing: -0.12px;
+}
+.mapPoint.active {
+  border-color: color-mix(in srgb, var(--run) 44%, var(--line));
+}
+.mapPoint.lastPoint .pointType {
+  color: var(--tone);
+}
+.mapPoint.lastPoint .pointMain {
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+.mapPoint:hover {
+  border-color: color-mix(in srgb, var(--tone) 53%, var(--line));
+}
+.mapPoint.chosen:not(.abbreviated) {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 5%, var(--paper));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 10%, transparent);
+}
+.planned {
+  --tone: var(--muted);
+}
+.mapPoint.planned {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--muted) 51%, var(--line));
+}
+.linked {
+  --tone: light-dark(#7952b8, #c2a6f2);
+}
+.mapPoint.linked {
+  border-color: color-mix(in srgb, var(--tone) 33%, var(--line));
+}
+.mapPoint.addNext {
+  width: max-content;
+  max-width: var(--unit);
+  color: var(--muted);
+  box-shadow: none;
+}
+.mapPoint.addNext .pointMain {
+  min-height: 42px;
+  flex-direction: row;
+  gap: 7px;
+  align-items: center;
+}
+.addNext .pointName {
+  font-size: 13px;
+  font-weight: 500;
+}
+.mapPoint.addNext:hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+.mapPoint .foldPoint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 545;
+  color: var(--muted);
+  box-shadow: var(--smallshadow);
+  font-variant-numeric: tabular-nums;
+}
+.foldPoint:after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.foldPoint[aria-expanded='true'] {
+  opacity: 0;
+}
+.mapPoint:hover .foldPoint,
+.mapPoint:focus-within .foldPoint {
+  opacity: 1;
+}
+.mapPoint .foldPoint:hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+.mapPoint .foldPoint svg {
+  width: 13px;
+}
+.mapPoint.abbreviated {
+  color: var(--muted);
+  border-radius: 25px;
+  width: max-content;
+  max-width: var(--unit);
+}
+.compactPoint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 520;
+  line-height: 1.3;
+}
+.mindDetails {
+  padding-block: 15px;
+  gap: 28px;
+  justify-content: space-between;
+  min-height: 85px;
+}
+.detailCopy {
+  min-width: 0;
+  flex: 1;
+}
+.detailLabel {
+  font-size: 12.5px;
+  font-weight: 515;
+  color: var(--tone);
+  flex: none;
+}
+.detailHeading strong {
+  font-size: 14px;
+  font-weight: 585;
+  letter-spacing: -0.1px;
+}
+.detailCopy p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.detailActions button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.detailActions button:first-child {
+  color: var(--ink);
+}
+@media (hover: none) {
+  .foldPoint[aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+.t-goal > .mapPoint .pointName {
+  font-weight: 620;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  line-height: 1.28;
+  -webkit-line-clamp: 5;
+}
+.parentMap svg {
+  display: inline-block;
+}
+.detailActions .flat {
+  padding: 6px 9px;
+  border-radius: 8px;
+}
+.mapPoint .pointMain {
+  padding-right: 19px;
+}
+@media (min-width: 781px) and (max-width: 1020px) {
+  #mindTree {
+    --gap: 32px;
+  }
+  .projectSearch,
+  .projectTab.ellipsis {
+    font-size: 12px;
+  }
+  .mapPoint .pointMain {
+    padding: 9px 12px;
+  }
+  .t-stage > .mapPoint .pointName,
+  .t-step > .mapPoint .pointName,
+  .t-branch > .mapPoint .pointName,
+  .t-plan > .mapPoint .pointName {
+    font-size: 13px;
+  }
+  .mapPoint .status {
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .t-goal > .mapPoint .pointMain {
+    padding: 13px 12px;
+  }
+  .t-goal > .mapPoint .pointName {
+    font-size: 15px;
+  }
+  .detailActions .flat {
+    padding-inline: 6px;
+  }
+  .mindTitle {
+    gap: 6px;
+  }
+  .mindTitle h1 {
+    max-width: 36vw;
+  }
+  .mindHeading {
+    gap: 8px;
+  }
+}
+@media (max-width: 780px) {
+  .mapProjects,
+  .mindHeading,
+  .mindDetails {
+    padding-inline: 15px;
+    gap: 7px;
+  }
+  .mapProjects {
+    min-height: 42px;
+  }
+  .projectSearch,
+  .projectTab.ellipsis {
+    font-size: 12px;
+    height: 30px;
+  }
+  #projectTabs {
+    padding-block: 6px;
+    gap: 0;
+  }
+  .projectSearch {
+    padding-inline: 5px;
+    margin-left: -4px;
+    gap: 5px;
+  }
+  .projectTab.ellipsis {
+    max-width: 205px;
+  }
+  .mapProjects {
+    padding-right: 0;
+  }
+  .mindHeading {
+    padding-top: 9px;
+    align-items: flex-start;
+  }
+  .mindTitle {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    max-width: calc(100% - 138px);
+  }
+  .mindTitle h1,
+  .parentMap {
+    max-width: 100%;
+  }
+  .mindTitle small {
+    font-size: 11px !important;
+    white-space: normal;
+  }
+  .parentMap {
+    font-size: 11px !important;
+    line-height: 1.3;
+    padding: 0;
+  }
+  .mindHeading .actions .icon {
+    width: 29px;
+    height: 29px;
+  }
+  .mindHeading .jumpLatest {
+    gap: 4px;
+    padding: 5px;
+    font-size: 11.5px !important;
+  }
+  .mindHeading .jumpLatest svg {
+    display: none;
+  }
+  #mindTree,
+  #mindTree.snug {
+    width: 100%;
+    padding: 12px 18px 19px 13px;
+    --height: 54px;
+  }
+  .treeBody {
+    width: 100%;
+    margin: 0 auto;
+    max-width: 570px;
+    min-width: 0;
+  }
+  .twig,
+  .twigs,
+  .t-goal > .twigs {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .twigs {
+    padding-left: 23px;
+  }
+  .twig > .mapPoint:not(.abbreviated, .addNext) {
+    width: 100%;
+  }
+  .mapPoint .pointMain,
+  .t-goal > .mapPoint .pointMain {
+    padding: 9px 31px 9px 12px;
+  }
+  .mapPoint .status,
+  .t-goal > .mapPoint .status {
+    margin-top: 3px;
+    font-size: 11.5px;
+  }
+  .t-stage > .mapPoint .pointName,
+  .t-step > .mapPoint .pointName,
+  .t-branch > .mapPoint .pointName,
+  .t-plan > .mapPoint .pointName {
+    font-size: 13.5px;
+  }
+  .t-goal > .mapPoint .pointName {
+    font-size: 15px;
+  }
+  .mapPoint .pointType,
+  .t-goal > .mapPoint .pointType {
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+  .mapPoint .childOpts {
+    opacity: 1;
+    top: 4px;
+    right: 8px;
+  }
+  .mapPoint .childOpts .icon {
+    box-shadow: none;
+    background: none;
+  }
+  .mapPoint .foldPoint {
+    right: 15px;
+    top: auto;
+    bottom: 2px;
+    transform: none;
+    height: 24px;
+    width: 24px;
+    opacity: 1;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .mapPoint .foldPoint[aria-expanded='false'] {
+    border: 1px solid var(--line);
+  }
+  .mapPoint.abbreviated,
+  .mapPoint.addNext {
+    max-width: 100%;
+  }
+  .mapPoint.addNext .pointMain {
+    padding: 8px 13px;
+  }
+  .mindDetails {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding-block: 10px 5px;
+  }
+  .detailHeading {
+    gap: 7px;
+  }
+  .detailLabel {
+    font-size: 11.5px;
+  }
+  .detailHeading strong {
+    font-size: 13px;
+  }
+  .detailCopy p {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .detailActions {
+    justify-content: flex-start;
+    gap: 6px;
+    margin-left: -6px;
+  }
+  .detailActions .flat {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .detailActions .icon {
+    margin-left: auto;
+  }
+  .detailActions button svg {
+    width: 15px;
+  }
+}
+@media (max-width: 365px) {
+  .mapProjects:before {
+    display: none;
+  }
+  .mindHeading .actions {
+    gap: 0 !important;
+  }
+  .mindHeading .actions .icon {
+    width: 27px;
+  }
+  .mindHeading .jumpLatest {
+    font-size: 11px !important;
+  }
+  .detailHeading {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .detailActions .flat svg {
+    display: none;
+  }
+  .mindTitle {
+    max-width: calc(100% - 128px);
+  }
+}
+@media (max-height: 520px) {
+  .mindHeading {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+  .mapProjects {
+    min-height: 36px;
+  }
+  #projectTabs {
+    padding-block: 3px;
+  }
+  .mindDetails {
+    padding-block: 6px;
+    min-height: 54px;
+  }
+  .detailCopy p {
+    -webkit-line-clamp: 1;
+  }
+}
+
+.projectTrack {
+  position: relative;
+  order: 2;
+  min-width: 0;
+  flex: 1;
+}
+.projectTrack > .icon {
+  display: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 0;
+  z-index: 2;
+  width: 31px;
+  height: 32px;
+  background: var(--paper);
+  box-shadow: 7px 0 7px 1px var(--paper);
+  justify-content: center;
+}
+.projectTrack > .icon:last-child {
+  right: 0;
+  box-shadow: -7px 0 7px 1px var(--paper);
+}
+.projectTrack.canLeft .icon:first-child,
+.projectTrack.canRight .icon:last-child {
+  display: flex;
+}
+.projectTrack > .icon:hover {
+  color: var(--ink);
+}
+#projectTabs {
+  scroll-padding-inline: 35px;
+}
+.viewToggle {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 7px;
+  font-size: 13px;
+}
+.viewToggle svg {
+  order: 2;
+  width: 13px;
+}
+@media (max-width: 780px) {
+  .projectTrack > .icon {
+    width: 24px;
+  }
+  .mindHeading .actions .viewToggle {
+    font-size: 0 !important;
+    padding: 5px;
+    gap: 0;
+  }
+  .viewToggle svg {
+    width: 17px;
+  }
+}
+@media (min-width: 781px) {
+  #mindTree.dense {
+    --vspace: 7px;
+    --ispace: 6px;
+    --height: 48px;
+    padding-block: 10px;
+  }
+  #mindTree.dense .t-stage > .mapPoint .pointMain,
+  #mindTree.dense .t-step > .mapPoint .pointMain {
+    padding-block: 7px;
+  }
+  #mindTree.dense .mapPoint .status {
+    margin-top: 3px;
+    font-size: 11.5px;
+  }
+  #mindTree.dense .t-stage > .mapPoint .pointName,
+  #mindTree.dense .t-step > .mapPoint .pointName {
+    font-size: 13.5px;
+  }
+}
+
+.plan.pickedPlan {
+  border-color: var(--run);
+  background: color-mix(in srgb, var(--run) 4%, var(--paper));
+}
