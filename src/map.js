@@ -220,7 +220,31 @@ function sync(state) {
   const live = !paused && !demo && !!meta?.live
   $('.sync').dataset.state = demo ? 'local' : live ? 'online' : 'offline'
   el('syncText').textContent = demo ? 'Demo' : live ? 'Live' : paused ? 'Reconnecting' : 'Paused'
-  $('.sync').title = 'Session source and privacy'
+  const summaries = meta?.summaries
+  let indicator = el('terraIndicator')
+  if (summaries && !indicator) {
+    indicator = document.createElement('span')
+    indicator.id = 'terraIndicator'
+    $('.sync').append(indicator)
+  }
+  if (indicator && summaries) {
+    const state = summaries.state
+    const label =
+      state === 'current'
+        ? 'Terra Medium'
+        : state === 'working'
+          ? 'Summarizing…'
+          : state === 'waiting'
+            ? 'Terra ' + summaries.covered + '/' + summaries.total
+            : state === 'paused' || state === 'unknown'
+              ? 'Summaries paused'
+              : state === 'budget'
+                ? 'Daily limit'
+                : 'Check summaries'
+    indicator.textContent = label
+    indicator.hidden = !live
+  }
+  $('.sync').title = summaries ? 'Live tracking and Terra Medium usage' : 'Session source and privacy'
 }
 function watchIds() {
   // Opening Home should not pull every unpinned conversation in Projects.
@@ -1368,7 +1392,7 @@ function turnView(x, open) {
     (x.answer
       ? collapsible(x.answer, answered ? 'Reply excerpt' : 'Reply', 'r' + anchor, 420)
       : x.portable
-        ? '<p class="muted">This map contains labels and counts only.</p>'
+        ? '<p class="muted">' + (x.caption ? esc(x.caption) : 'Raw replies stay out of this map.') + '</p>'
         : !latest
           ? '<p class="muted">' +
             (active ? 'Waiting for the first update.' : 'No text reply recorded.') +
@@ -2526,10 +2550,16 @@ function turnSearch() {
 
 // One turn on demand, using only the ordinary progress notes visible to the user.
 // Stay on the same turn if the user is reading when a new turn begins.
-drawer.addEventListener('click',event=>{
-  if(event.target!==drawer || !el('progressBody'))return
-  const box=drawer.getBoundingClientRect()
-  if(event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)drawer.close()
+drawer.addEventListener('click', (event) => {
+  if (event.target !== drawer || !el('progressBody')) return
+  const box = drawer.getBoundingClientRect()
+  if (
+    event.clientX < box.left ||
+    event.clientX > box.right ||
+    event.clientY < box.top ||
+    event.clientY > box.bottom
+  )
+    drawer.close()
 })
 function progressPanel(i, n = rec(i).count) {
   const r = rec(i),
@@ -2538,18 +2568,49 @@ function progressPanel(i, n = rec(i).count) {
     notice('This turn is unavailable.')
     return
   }
-  const list=parts(stage)
-  const chosen=list.find(z=>z.first<=n && z.last>=n)
-  const heading=chosen ? stepTitle(i,chosen) : titleOf(i,stage)
-  const jump = (j,label) => btn('inspectTurn',i,label,'','flat','data-n="'+j+'"')
+  const list = parts(stage)
+  const chosen = list.find((z) => z.first <= n && z.last >= n)
+  const heading = chosen ? stepTitle(i, chosen) : titleOf(i, stage)
+  const jump = (j, label) => btn('inspectTurn', i, label, '', 'flat', 'data-n="' + j + '"')
   drawer.innerHTML =
-    '<div class="between"><h2 id="drawerTitle" tabindex="-1" autofocus>'+esc(titleOf(i,stage))+'</h2>'+
-      tool('closeDrawer','','Close','close')+'</div>'+
-    '<p class="muted summaryName">'+esc(nameOf(i))+' · '+esc(range(stage))+'</p>'+
-    (list.length>1?'<nav class="stageSteps" aria-label="Steps in this stage">'+list.map(z=>
-     '<button data-cmd="inspectTurn" data-id="'+esc(i)+'" data-n="'+z.last+'" aria-current="'+(chosen===z)+'"><span>'+esc(stepTitle(i,z))+'</span><small>'+esc(range(z))+'</small></button>').join('')+'</nav>':'')+
-    '<div class="turnNav">'+ (n>stage.first?jump(n-1,'← Previous'):'<span></span>')+'<strong>Turn '+n+'</strong>'+(n<stage.last?jump(n+1,'Next →'):'<span></span>')+'</div>'+
-    (heading!==titleOf(i,stage)?'<h3 class="turnHeading">'+esc(heading)+'</h3>':'')+
+    '<div class="between"><h2 id="drawerTitle" tabindex="-1" autofocus>' +
+    esc(titleOf(i, stage)) +
+    '</h2>' +
+    tool('closeDrawer', '', 'Close', 'close') +
+    '</div>' +
+    '<p class="muted summaryName">' +
+    esc(nameOf(i)) +
+    ' · ' +
+    esc(range(stage)) +
+    '</p>' +
+    (list.length > 1
+      ? '<nav class="stageSteps" aria-label="Steps in this stage">' +
+        list
+          .map(
+            (z) =>
+              '<button data-cmd="inspectTurn" data-id="' +
+              esc(i) +
+              '" data-n="' +
+              z.last +
+              '" aria-current="' +
+              (chosen === z) +
+              '"><span>' +
+              esc(stepTitle(i, z)) +
+              '</span><small>' +
+              esc(range(z)) +
+              '</small></button>',
+          )
+          .join('') +
+        '</nav>'
+      : '') +
+    '<div class="turnNav">' +
+    (n > stage.first ? jump(n - 1, '← Previous') : '<span></span>') +
+    '<strong>Turn ' +
+    n +
+    '</strong>' +
+    (n < stage.last ? jump(n + 1, 'Next →') : '<span></span>') +
+    '</div>' +
+    (heading !== titleOf(i, stage) ? '<h3 class="turnHeading">' + esc(heading) + '</h3>' : '') +
     '<div id="progressBody" data-id="' +
     i +
     '" data-n="' +
@@ -2559,10 +2620,13 @@ function progressPanel(i, n = rec(i).count) {
     btn('showTurn', i, 'Open turn', 'book', 'btn', 'data-n="' + n + '"') +
     '</div>'
   if (!drawer.open) drawer.showModal()
+  el('progressBody').summaryTime = r.summaryState?.time
   drawer.scrollTop = 0
   const current = drawer.querySelector('.stageSteps [aria-current=true]')
-  if(current) current.parentNode.scrollTop=current.offsetTop-current.parentNode.clientHeight/2+current.clientHeight/2
-  el('drawerTitle').focus({preventScroll:true})
+  if (current)
+    current.parentNode.scrollTop =
+      current.offsetTop - current.parentNode.clientHeight / 2 + current.clientHeight / 2
+  el('drawerTitle').focus({ preventScroll: true })
   refreshProgress()
 }
 async function refreshProgress() {
@@ -2571,6 +2635,16 @@ async function refreshProgress() {
   const i = root.dataset.id,
     r = rec(i),
     n = Number(root.dataset.n)
+  if (
+    root.summaryTime !== r.summaryState?.time &&
+    r.stages?.some((s) => s.first <= n && s.last >= n) &&
+    !window.getSelection()?.toString()
+  ) {
+    const position = drawer.scrollTop
+    progressPanel(i, n)
+    drawer.scrollTop = position
+    return
+  }
   const newer = r.count > n
   paint(
     el('progressNext'),
@@ -2630,7 +2704,7 @@ async function refreshProgress() {
         ? '<p class="muted">' +
           esc(turn.title) +
           (turn.updates ? ' · ' + count(turn.updates, 'update') : '') +
-          '</p><p class="muted">This map includes labels and counts only.</p>'
+          '</p><p class="muted">No progress notes for this turn.</p>'
         : '<p class="muted">No progress messages recorded for this turn.</p>'
     let units = (turn.moments || []).filter((x) => x.source === 'updates' && x.eventStart < earlier.length)
     // If grouping is unavailable, retain every original message.
@@ -2692,8 +2766,16 @@ async function refreshProgress() {
         '</details>' +
         entries.slice(end).join('')
     }
+    const caption = turn.portable && r.stages.find((s) => n >= s.first && n <= s.last)
     const body =
-      latest +
+      (caption?.source === 'Terra Medium'
+        ? '<section class="stageCaption"><strong>Terra Medium · ' +
+          (caption.earlier ? 'Earlier summary' : 'Stage summary') +
+          '</strong><p>' +
+          esc(caption.summary) +
+          '</p></section>'
+        : '') +
+      (turn.portable && caption?.source === 'Terra Medium' && !newest ? '' : latest) +
       (chunks
         ? '<section class="pastNotes">' +
           (units.length > 1 ? '<h3>Earlier in this turn</h3>' : '') +
@@ -2780,7 +2862,23 @@ function updatePanel(force = false) {
     paint(outline, groups)
     paint(
       el('summaryControls'),
-      '<p class="muted">Grouped locally. Select a stage to inspect the original turns.</p>',
+      '<p class="muted">' +
+        esc(
+          !r.portable
+            ? 'Select a stage to inspect its turns.'
+            : st.loading
+              ? 'Terra Medium is summarizing this thread.'
+              : st.source === 'terra'
+                ? 'Terra Medium · ' +
+                  st.covered +
+                  ' of ' +
+                  r.count +
+                  ' turns covered' +
+                  (st.sampled ? ' · Sampled history' : '') +
+                  (st.dirty ? ' · New activity pending' : '')
+                : 'Local labels · Open Live for Terra Medium status.',
+        ) +
+        '</p>',
     )
   }
   if (active && document.activeElement === document.body)
@@ -3037,7 +3135,8 @@ async function handle(b) {
       return stagesMenu(b, i)
     case 'full':
     case 'step':
-      if (cmd === 'step' && page === 'home') return progressPanel(i,parts(stageOf(i,stage))[Number(step)].last)
+      if (cmd === 'step' && page === 'home')
+        return progressPanel(i, parts(stageOf(i, stage))[Number(step)].last)
       return openFocus(i, stage, step == null ? -1 : Number(step))
     case 'stageFocus':
       return selectStage(rec(focusId).stages.findIndex((a) => a.id === stage))
@@ -3047,10 +3146,10 @@ async function handle(b) {
         parts(currentStage()).findIndex((a) => a.id === step),
       )
     case 'select': {
-      const s=stageOf(i,stage)
-      if(!s) return
-      select(i, stage,true)
-      return progressPanel(i,s.last)
+      const s = stageOf(i, stage)
+      if (!s) return
+      select(i, stage, true)
+      return progressPanel(i, s.last)
     }
     case 'inspectTurn':
       return progressPanel(i, Number(n))

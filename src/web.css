@@ -563,3 +563,24 @@ dialog.portal {
 .turnNav button{font-size:13px;color:var(--run);justify-self:start}
 .turnNav button:last-child{justify-self:end}
 .turnHeading{margin-bottom:12px;font-size:16px}
+
+.terraSetup,.stageCaption {
+  border:1px solid var(--line);
+  background:color-mix(in srgb,var(--run) 3%,var(--paper));
+  border-radius:12px;
+  padding:13px 15px;
+  font-size:14px;
+  line-height:1.5;
+  margin:14px 0;
+}
+#picker .terraSetup p,.stageCaption p{font-size:13.5px;margin:5px 0 0;color:var(--muted)}
+.stageCaption strong {font-size:12px;color:var(--run);font-weight:600}
+.stageCaption p {color:var(--ink);font-size:14px}
+#terraIndicator {border-left:1px solid var(--line);padding-left:9px;margin-left:2px;white-space:nowrap}
+#summaryDetails .between {align-items:center;gap:10px}
+#summaryDetails h3 {font-size:15px}
+#terraCoverage {font-size:12px;color:var(--muted)}
+#summaryDetails p {margin:8px 0;font-size:13.5px}
+#summaryDetails summary {font-size:13px;color:var(--run);cursor:pointer}
+#summaryDetails #terraUsage {font-size:12px;line-height:1.6}
+@media(max-width:940px){#terraIndicator{display:none}}

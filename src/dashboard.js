@@ -32,8 +32,43 @@ function readPulse() {
 }
 const webSource = portableSource({ reader: readPulse }),
   webMode = 'map'
+const summaryMessages = {
+  current: 'Summaries are up to date. Unchanged threads reuse saved results.',
+  working: 'Summarizing a conversation. Live tracking continues.',
+  waiting: 'New work is waiting for the next summary. Local labels appear immediately.',
+  insufficient: 'Waiting for enough visible text to summarize.',
+  paused: 'Automatic summaries are paused. Saved summaries remain available.',
+  budget: 'Daily summary limit reached. New requests resume automatically at local midnight.',
+  unknown:
+    'Codex did not report usage for a request. New summaries will resume automatically at local midnight.',
+  login: 'Sign in to Codex with ChatGPT to use Terra Medium. The helper will retry.',
+  install: 'A compatible local Codex installation is required. Ask Codex to check the installation.',
+  isolation: 'Codex could not isolate this request. No excerpts were sent.',
+  model: 'Terra Medium is unavailable. No substitute model was requested.',
+  connection: 'Codex could not complete a request. Check the connection or allowance.',
+  interrupted: 'The request was interrupted. Saved summaries are still available.',
+  invalid: 'A summary could not be validated. Existing labels were kept.',
+  storage: 'Summary storage needs attention. Ask Codex to check the Task Map cache.',
+}
 function showConnection() {
   const info = webSource.info()
+  const stats = info.summaries
+  el('summaryDetails').hidden = !stats
+  if (stats) {
+    el('terraCoverage').textContent = stats.covered + ' of ' + stats.total + ' summarized'
+    el('terraStatus').textContent = info.live
+      ? summaryMessages[stats.state] || 'Checking summary status…'
+      : 'Tracking paused. Showing the last reported usage.'
+    el('terraUsage').textContent =
+      'Today · ' +
+      count(stats.calls, 'request') +
+      ' · ' +
+      stats.input.toLocaleString() +
+      ' input + ' +
+      stats.output.toLocaleString() +
+      ' output tokens reported' +
+      (stats.state === 'unknown' ? ' · Partial total' : '')
+  }
   el('sourceTitle').textContent = info.live ? 'Live with Codex' : 'Updates paused'
   el('sourceStats').textContent = [
     count(info.count, 'conversation'),

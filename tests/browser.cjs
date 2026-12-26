@@ -88,7 +88,13 @@ const fixture = (name, text) => ({ name, mimeType: 'application/json', buffer: B
     assert.match(fn, /^TaskMap-[a-f0-9]{12}\.py$/)
     const read = require('fs').readFileSync
     const code = read(await d.path())
-    const plain = read(path.join(root, 'task_map_export.py'), 'utf8')
+    const plain = read(path.join(root, 'task_map_export.py'), 'utf8').replace(
+      /# BEGIN SUMMARY IMPORT[\s\S]*?# END SUMMARY IMPORT/,
+      () => read(path.join(root, 'task_map_terra.py'), 'utf8').trimEnd(),
+    )
+    assert.match(shown, /Terra with medium effort/)
+    assert.match(shown, /allowance/)
+    assert.match(code.toString(), /gpt-6.1-terra/)
     assert.equal(
       code.toString().replace(/BUNDLED_UI = "[A-Za-z0-9+/=]+"/, 'BUNDLED_UI = "__BUNDLED_UI__"'),
       plain,
@@ -189,7 +195,7 @@ const fixture = (name, text) => ({ name, mimeType: 'application/json', buffer: B
     )
     assert(!/internal-only|tool-only|developer-only/.test(safe))
     await page.goto(webURL)
-    await page.goto(webURL+'#demo')
+    await page.goto(webURL + '#demo')
     await view('Demo')
     await page.locator('[data-cmd=select]').filter({ hasText: 'Test offline mode' }).click()
     await page.locator('#drawer[open] #progressBody').waitFor()

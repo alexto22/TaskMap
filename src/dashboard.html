@@ -7,7 +7,17 @@
   <div class="between"><h2 id="sourceTitle">Live with Codex</h2><button aria-label="Close" class="exit">×</button></div>
   <p id="sourceStats" role="status"></p>
   <p id="sourceDesc"></p>
-  <p>Closing this tab leaves tracking on until you log out or shut down. Ask Codex to stop or resume Task Map at any time.</p>
+  <section id="summaryDetails" class="summarySettings" hidden>
+    <div class="between"><h3>Terra Medium</h3><span id="terraCoverage"></span></div>
+    <p id="terraStatus" role="status"></p>
+    <p id="terraUsage"></p>
+    <details><summary>Usage and privacy</summary>
+      <p>Codex receives short excerpts of tracked requests, progress and replies through your ChatGPT sign-in. Cached results reopen without a model call. No other model is used.</p>
+      <p>Tracking can start up to eight summaries per day. New requests pause after 8,000 reported tokens or if usage is missing. The last request can take the total over that threshold.</p>
+      <p>Ask Codex to pause or resume Task Map summaries without stopping live updates.</p>
+    </details>
+  </section>
+  <p>Tracking and automatic summaries continue after you close Chrome, until logout or shutdown. Ask Codex to stop or resume Task Map at any time.</p>
   <p class="smallprint">This map stays on your computer. Labels are approximate. Edits last for this tab and leave your Codex conversations unchanged.</p>
   <button id="disconnect">Done</button>
 </dialog>

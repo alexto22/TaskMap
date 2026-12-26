@@ -77,6 +77,8 @@ function parseMap(raw) {
         id: 't' + (n + 1),
         state: states.get(v.state),
         title: label,
+        caption: text(v.caption, '', 190),
+        earlier: v.earlier === true,
         stageLabel: stage,
         stepLabel: label,
         start: first,
@@ -97,7 +99,18 @@ function parseMap(raw) {
         b = turns[n]
       b.follow = a.stageLabel === b.stageLabel && a.stepLabel === b.stepLabel
     }
+    const terra = item.terra
+    if (terra && (!Number.isSafeInteger(terra.covered) || terra.covered < 1 || terra.covered > turns.length))
+      invalid()
     const r = {
+      terra: terra
+        ? {
+            covered: terra.covered,
+            time: timestamp(terra.time),
+            sampled: terra.sampled === true,
+            current: terra.current === true,
+          }
+        : null,
       id: 'map-' + k,
       k,
       name,
@@ -107,8 +120,8 @@ function parseMap(raw) {
       parent: item.parent == null ? null : key(item.parent),
       after: item.after ?? null,
       updated: timestamp(item.updated) || turns.at(-1).end,
-      goal: text(item.goal, name),
-      nextHint: text(item.next, ''),
+      goal: text(item.goal, name, 100),
+      nextHint: text(item.next, '', 100),
     }
     ids.set(k, r)
     return r
@@ -128,7 +141,27 @@ function parseMap(raw) {
         invalid()
     }
   }
+  const stats = doc.summaries
+  if (
+    stats &&
+    (!['calls', 'input', 'output', 'total', 'covered', 'pending'].every(
+      (k) => Number.isSafeInteger(stats[k]) && stats[k] >= 0,
+    ) ||
+      !/^[a-z]{1,20}$/.test(stats.state))
+  )
+    invalid()
   return {
+    summaries: stats
+      ? {
+          state: stats.state,
+          covered: stats.covered,
+          total: stats.total,
+          calls: stats.calls,
+          input: stats.input,
+          output: stats.output,
+          running: stats.running,
+        }
+      : null,
     rows,
     ids,
     helper: doc.generatedBy === 'task-map-local-v1',
@@ -171,6 +204,7 @@ function portableSource({ reader }) {
       r.stages = outline(
         xs,
         prefs.groups.filter((g) => g.thread === r.id),
+        { id: r.id, labels: prefs.labels },
       )
       r.version = prefs.version
     }
@@ -188,14 +222,22 @@ function portableSource({ reader }) {
       createdThreads: [],
       current: last.title,
       portable: true,
-      pulse: note?.text || '',
-      pulseTime: note?.time || last.end,
+      pulse: (!last.earlier && last.caption) || note?.text || '',
+      pulseTime: !last.earlier && last.caption ? last.end : note?.time || last.end,
       reply: '',
       replyTime: last.end,
       recentUpdates: last.updates,
       lastActivity: last.updates ? count(last.updates, 'update') : '',
       revision: [r.updated, xs.length, last.updates],
-      summaryState: { covered: xs.length, dirty: false, source: 'local' },
+      summaryState: {
+        covered: r.terra?.covered || 0,
+        dirty: !r.terra?.current,
+        source: r.terra ? 'terra' : 'local',
+        time: r.terra?.time || 0,
+        sampled: r.terra?.sampled || false,
+        loading: data.summaries?.running === r.k,
+        state: data.summaries?.state,
+      },
     }
   }
   async function read() {
@@ -242,6 +284,7 @@ function portableSource({ reader }) {
     await reading
   }
   const info = () => ({
+    summaries: data?.summaries,
     count: data?.rows.length || 0,
     skipped: data?.skipped || 0,
     partial: data?.rows.filter((x) => x.partial).length || 0,
@@ -282,7 +325,7 @@ function portableSource({ reader }) {
         links,
         pinSync,
         branchesReady: true,
-        summaries: { enabled: false },
+        summaries: data.summaries,
         filePins: [...prefs.pins],
         replaceCatalog: true,
       }

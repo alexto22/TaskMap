@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run a private live Task Map in Chrome. Python 3.7+.
 
-No network, account credentials or changes to Codex. Local data can
-contain private project titles. Labels use reviewed names or local topic rules.
+Setup automatically summarizes short excerpts through the signed-in Codex
+account with Terra Medium. The map and cache can contain private titles and
+summaries. Ask Codex to --pause-summaries or --resume-summaries at any time.
 Use --anonymous to replace titles too. Ask Codex to use --stop to end live tracking.
 """
 import argparse
@@ -23,11 +24,17 @@ import sys
 import tempfile
 import time
 
+# BEGIN SUMMARY IMPORT
+# A standalone unbundled legacy writer has no model dependency.
+if __name__ != "__main__":
+    from task_map_terra import SummaryService, terra_excerpt
+# END SUMMARY IMPORT
+
 VERSION = "task-map-local-v1"
 LIMIT = 12
 SAFE_ID = re.compile(r"[a-zA-Z0-9-]{1,80}")
 MAX_LINE = 2 * 1024 * 1024
-# Only the matching action category leaves this process.
+# Interim labels keep the live map useful while summaries are pending.
 RULES = [
     ("Design", "Plan next steps", r"plan|goals?|prioriti[sz]e|roadmap|next steps?"),
     ("Design", "Design the layout", r"design|layout|prototype|interface|mockup|style"),
@@ -283,9 +290,10 @@ def is_agent(info):
 
 
 class Log:
-    """Bound memory even on large logs. Never retain a message body."""
+    """Read incrementally. Only the setup dashboard needs short in-memory excerpts."""
 
-    def __init__(self, file, key):
+    def __init__(self, file, key, collect=False):
+        self.collect = collect
         self.path, self.key = file, key
         self.pos, self.file_id, self.changed = 0, None, 0
         self.turns, self.active = {}, None
@@ -299,7 +307,7 @@ class Log:
             or stat.st_size < self.pos
             or (stat.st_size == self.pos and self.changed != stat.st_mtime_ns)
         ):
-            self.__init__(self.path, self.key)
+            self.__init__(self.path, self.key, self.collect)
             self.file_id = identity
         if self.pos == stat.st_size:
             return
@@ -383,36 +391,55 @@ class Log:
         t = self.turns.get(key or self.active)
         if not t:
             return
+        item = p.get("item") if kind == "item_completed" else p
+        if not isinstance(item, dict):
+            return
+        if any(
+            o.get("role") not in (None, "assistant", "user")
+            or o.get("channel") not in (None, "commentary", "final")
+            or o.get("phase") not in (None, "commentary", "final_answer", "final")
+            or o.get("recipient") not in (None, "all", "user")
+            for o in (record, p, item)
+        ):
+            return
         if kind in ("task_complete", "turn_aborted"):
             t.update(
                 state="done" if kind == "task_complete" else "stopped",
                 endOrdinal=ordinal,
                 time=date or t["time"],
             )
-            return
-        item = p.get("item") if kind == "item_completed" else p
-        if not isinstance(item, dict):
-            return
-        if any(
-            o.get("channel") not in (None, "commentary", "final")
-            or o.get("phase") not in (None, "commentary", "final_answer", "final")
-            or o.get("recipient") not in (None, "all", "user")
-            for o in (record, p, item)
-        ):
+            if self.collect and kind == "task_complete":
+                final = terra_excerpt(p.get("last_agent_message"), 94)
+                if final:
+                    t["result"] = final
             return
         text = item.get("message") or item.get("text")
         if not text and isinstance(item.get("content"), list):
             text = " ".join(
-                x["text"][:360]
+                x["text"][:64000]
                 for x in item["content"][:4]
-                if isinstance(x, dict) and isinstance(x.get("text"), str)
+                if isinstance(x, dict)
+                and x.get("type") in (None, "text", "Text", "input_text", "output_text")
+                and isinstance(x.get("text"), str)
             )
         if not isinstance(text, str) or text.startswith("::browser-complete"):
             return
+        if item.get("type") in ("user_message", "UserMessage") and self.collect:
+            brief = terra_excerpt(text, request=True)
+            if brief and not t.get("request"):
+                t["request"] = brief
         if item.get("type") in ("user_message", "UserMessage") and not t["action"]:
             t["action"] = category(text)
             t["subject"] = t.get("subject") or task_label(text)
         if item.get("type") in ("agent_message", "AgentMessage") and text:
+            if self.collect and any(
+                o.get("phase") in ("final", "final_answer") or o.get("channel") == "final"
+                for o in (record, p, item)
+            ):
+                final = terra_excerpt(text, 94)
+                if final:
+                    t["result"] = final
+                return
             if not any(
                 o.get("phase") == "commentary" or o.get("channel") == "commentary"
                 for o in (record, p, item)
@@ -426,6 +453,12 @@ class Log:
             if t["progress"] and t["progress"][-1] == dict(time=date, label=label):
                 return
             t["updates"] += 1
+            if self.collect:
+                note = terra_excerpt(text, 94)
+                if note:
+                    t["result"] = note
+                    t.setdefault("notes", []).append([t["updates"], note])
+                    del t["notes"][:-24]
             t["progress"].append(dict(time=date, label=label))
             del t["progress"][:-24]
             if not t["action"] and action:
@@ -444,6 +477,7 @@ class Export:
         self.selected, self.anonymous = tuple(selected), anonymous
         self.cache, self.meta, self.keys = {}, {}, []
         self.labels = {}
+        self.summaries = None
         self.last_scan = -1000
 
     def files_for(self, key, path):
@@ -514,7 +548,7 @@ class Export:
             for f in files:
                 if not private_file(f, self.root):
                     raise PendingSessions("A session moved. Try again.")
-                log = self.cache.setdefault(f, Log(f, key))
+                log = self.cache.setdefault(f, Log(f, key, self.summaries is not None))
                 log.read()
                 partial[key] |= log.partial
                 for k, t in log.turns.items():
@@ -537,6 +571,7 @@ class Export:
             shared[key] = n
         own = {k: v[shared[k] :] for k, v in raw.items()}
         threads = []
+        sources = {}
         for key, (name, pin, files, parent, split) in self.rows.items():
             if not own[key]:
                 continue
@@ -550,6 +585,7 @@ class Export:
                     saved = anchored_label(self.labels, key, tid)
                     if saved:
                         stage, label = saved
+                        t["reviewed"] = saved
                     elif t.get("subject"):
                         stage = label = t["subject"]
                     elif steps and not t["action"]:
@@ -565,7 +601,7 @@ class Export:
                         stage = (verb + " · " + subject) if subject else label
                 step = {k: t[k] for k in ("start", "time", "state", "updates") if t[k]}
                 if t["progress"]:
-                    step["progress"] = t["progress"]
+                    step["progress"] = t["progress"][:]
                     if self.anonymous:
                         step["progress"] = [dict(event, label="Progress update") for event in t["progress"]]
                 steps.append(dict(step, stage=stage, label=label))
@@ -584,13 +620,14 @@ class Export:
                 elif overlap > 0:
                     row["after"] = overlap
             threads.append(row)
+            sources[row["id"]] = own[key]
         if not threads:
             raise PendingSessions(
                 "No local conversations found. Start a conversation in Codex and try again."
             )
         if sum(len(t["turns"]) for t in threads) > 12000:
             raise ValueError("This selection is too large. Export fewer conversations.")
-        return dict(
+        doc = dict(
             taskMap=1,
             generatedBy=VERSION,
             captured=int(time.time()),
@@ -598,6 +635,9 @@ class Export:
             threads=threads,
             skipped=len(own) - len(threads),
         )
+        if self.summaries:
+            doc["summaries"] = self.summaries.update(threads, sources, doc["captured"])
+        return doc
 
 
 def encoded(doc):
@@ -863,6 +903,7 @@ def heartbeat(root, output, doc, token, digest=None):
                 output=str(output),
                 helper=str(Path(__file__).resolve()),
                 digest=digest,
+                summaries=doc.get("summaries"),
             )
         ),
     )
@@ -881,6 +922,21 @@ def report(root):
         print("Waiting for an update from the live helper.")
         return False
     print("Live. Last refresh " + str(info["updated"]) + ". Open " + info["output"], flush=True)
+    state = info.get("summaries")
+    if state:
+        print(
+            "Terra Medium · {} · {}/{} summarized · {} calls today · {} input, {} output tokens reported.".format(
+                state["state"],
+                state["covered"],
+                state["total"],
+                state["calls"],
+                state["input"],
+                state["output"],
+            ),
+            flush=True,
+        )
+        if state["state"] in ("budget", "unknown"):
+            print("Automatic summaries resume at local midnight. Live tracking continues.", flush=True)
     return True
 
 
@@ -956,6 +1012,7 @@ def stream(root, folder, export, dashboard=False):
         request = root / ("stop-" + token)
         if dashboard and not export.anonymous:
             export.labels = label_cache(root)
+            export.summaries = SummaryService(root, atomic, try_lock)
         doc = export.build(True)
         if dashboard:
             publish(root, doc, token)
@@ -979,6 +1036,7 @@ def stream(root, folder, export, dashboard=False):
                 if (
                     new["threads"] != doc["threads"]
                     or new["skipped"] != doc["skipped"]
+                    or new.get("summaries") != doc.get("summaries")
                     or time.monotonic() - last > 11
                 ):
                     if dashboard:
@@ -991,6 +1049,8 @@ def stream(root, folder, export, dashboard=False):
         except KeyboardInterrupt:
             pass
         finally:
+            if export.summaries:
+                export.summaries.close()
             if request.exists():
                 request.unlink()
             doc.update(live=False, captured=int(time.time()))
@@ -1014,7 +1074,9 @@ def main():
     parser.add_argument("--dashboard", action="store_true", help=argparse.SUPPRESS)
     mode = parser.add_mutually_exclusive_group(required=True)
     for flag, help_text in (
-        ("setup", "Prepare and verify a live dashboard in Chrome"),
+        ("setup", "Prepare and verify a live dashboard in Chrome with automatic Terra Medium summaries"),
+        ("pause-summaries", "Pause new Terra requests without stopping live tracking"),
+        ("resume-summaries", "Resume automatic Terra Medium summaries"),
         ("start", "Start live tracking"),
         ("stop", "Stop live tracking"),
         ("status", "Check the last update"),
@@ -1027,6 +1089,16 @@ def main():
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     export = Export(home, args.thread, args.anonymous)
     root = control_folder(export)
+    flag = root / "pause-terra"
+    if args.pause_summaries:
+        atomic(flag, b"")
+        print("New Terra Medium requests paused. Live tracking is unchanged.")
+        return
+    if args.resume_summaries:
+        if flag.exists():
+            flag.unlink()
+        print("Terra Medium resumes on the next live refresh, subject to usage limits.")
+        return
     if args.stop:
         return stop(root)
     if args.status:

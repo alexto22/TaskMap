@@ -2,7 +2,7 @@
 
 **Task Map** shows where each Codex conversation left off, which threads branched, and what’s running now. Follow your work in Chrome while Codex runs on your computer.
 
-[Try the demo](#try-the-demo) · [Home](#home) · [Projects](#projects) · [Set up live tracking](#set-up-live-tracking) · [Privacy](#privacy)
+[Try the demo](#try-the-demo) · [Home](#home) · [Projects](#projects) · [Set up live tracking](#set-up-live-tracking) · [Terra Medium](#automatic-summaries) · [Privacy](#privacy)
 
 ## Home
 
@@ -26,7 +26,7 @@ Click a stage or step once in either view. The sidebar shows where it fits, the 
 
 ## Try the demo
 
-[Download Task Map](https://github.com/alexto22/TaskMap/archive/refs/heads/main.zip), unzip it and open **dist/index.html** in desktop Chrome. Choose **Try demo** to explore the four fictional projects above. The demo works offline without access to your Codex data. Its written examples include fictional reply text. Live tracking shows activity labels and counts, keeping chat text out of the dashboard.
+[Download Task Map](https://github.com/alexto22/TaskMap/archive/refs/heads/main.zip), unzip it and open **dist/index.html** in desktop Chrome. Choose **Try demo** to explore the four fictional projects above. The demo works offline without access to your Codex data. Its written examples include fictional reply text. Live tracking shows summaries, activity labels and counts. The dashboard omits the raw replies.
 
 For a longer conversation, choose **Try a 69-turn fork** on the start screen. Follow the print edition branch to see its 10 turns counted separately from the shared history.
 
@@ -43,20 +43,33 @@ Live tracking requires local Codex sessions and Python 3.7 or later. Your comput
 
 Closing the tab leaves tracking running until logout or shutdown. Ask Codex to **stop Task Map** or **resume Task Map** whenever you like.
 
+## Automatic summaries
+
+**Terra Medium starts with live tracking.** You do not need a second prompt or an API key. Click **Live** to see how many threads have summaries, what is waiting and the input and output tokens Codex has reported today.
+
+The helper sends short excerpts of visible requests, progress updates and replies from tracked conversations to GPT-6.1 Terra at medium effort through your ChatGPT sign-in to Codex. This uses your Codex allowance, including while Chrome is closed. It requires a compatible local Codex installation and access to that model. If Codex cannot confirm the sign-in, model, effort or tool isolation, the map continues with saved summaries and local labels. It won't select another model.
+
+- A new thread can show local labels while Terra prepares its first summary. Unchanged threads reuse saved results. Long histories are sampled. You can still open each recorded turn.
+- A visible update appears before the next summary. New requests are at least a minute apart. Changes to the same conversation wait at least ten minutes. An open turn needs six more updates before another summary.
+- The helper starts at most eight requests per local day across maps on this computer for the same user. It pauses new requests after 8,000 reported tokens or if usage is missing. The last request can take the total above 8,000.
+- Ask Codex to **pause Task Map summaries** or **resume Task Map summaries**. Pausing prevents new requests and keeps the live map running.
+
+Upgrading an older copy? Send the setup prompt from this version once, then use the dashboard it opens. Your existing reviewed labels take priority.
+
 ## Privacy
 
-The helper reads local session records and writes the dashboard under `~/.task-map`. The dashboard contains titles, activity labels, counts, timestamps and branch links. Keep that directory private. Stopping tracking leaves its files in place.
+The helper reads local session records and writes the dashboard under `~/.task-map`. The dashboard contains titles, summaries, activity labels, counts, timestamps and branch links. Keep that directory private. Stopping tracking leaves its files in place.
 
-- The map runs locally without a web server, telemetry or recurring model calls.
+- The dashboard runs locally without a web server or analytics. The background helper uses Codex for summaries. It filters common sensitive patterns, but excerpts may contain private information.
 - Pins flow from Codex to Home. Edits in the map leave your Codex conversations unchanged.
-- The screenshots show fictional data. Live maps use short labels derived from local rules and omit raw messages and tool output.
+- The screenshots show fictional data. The demo makes no model requests. Live summaries and turn fingerprints are cached on this computer.
 
 <details>
 <summary>Coverage and limitations</summary>
 
-The helper uses task verbs and a built-in topic vocabulary. When a topic is unknown it can fall back to the project name. Existing reviewed labels take priority when their thread and turn match. The helper tracks up to 12 threads, starting with pins and their related branches. With no pins it starts with up to four recent conversations. The local index covers up to 200 threads, or 320 recent log filenames when the index is unavailable. A branch needs a recorded relationship and both threads. Missing records can affect counts and fork positions.
+Local labels use task verbs and a topic vocabulary while a summary is pending. The helper tracks up to 12 threads, starting with pins and their related branches. With no pins it starts with up to four recent conversations. The local index covers up to 200 threads, or 320 recent log filenames when the index is unavailable. A branch needs a recorded relationship and both threads. Missing records can affect counts and fork positions.
 
-The reader accepts up to 8 MiB and 12,000 turns. Activity labels are approximate. A next step appears when available.
+The reader accepts up to 8 MiB and 12,000 turns. Titles and summaries can be inaccurate. The reader keeps up to 24 recent progress labels per turn. A next step appears when available.
 
 </details>
 

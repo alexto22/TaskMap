@@ -78,9 +78,20 @@ def build(local, exporter=""):
     )
 
 
-if __name__ == "__main__":
+def bundled_helper():
     helper = (root / "task_map_export.py").read_text(encoding="utf-8")
+    imports = helper[
+        helper.index("# BEGIN SUMMARY IMPORT") : helper.index("# END SUMMARY IMPORT")
+        + len("# END SUMMARY IMPORT")
+    ]
+    helper = helper.replace(imports, (root / "task_map_terra.py").read_text(encoding="utf-8").rstrip())
     assert helper.count("__BUNDLED_UI__") == 1
     helper = helper.replace("__BUNDLED_UI__", b64(compress(build(True), 9)))
+    compile(helper, "TaskMap.py", "exec")
+    return helper
+
+
+if __name__ == "__main__":
+    helper = bundled_helper()
     (root / "dist").mkdir(exist_ok=True)
     (root / "dist/index.html").write_bytes(build(False, helper))

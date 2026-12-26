@@ -873,7 +873,7 @@ function mindDetails(node, r) {
     meta = 'Suggested next step'
     copy =
       (r.portable
-        ? 'From the exported map. '
+        ? 'From the thread summary. '
         : r.reply
           ? 'From the latest reply. '
           : 'From the latest update. ') + 'Save a plan to keep it on this map.'
@@ -881,7 +881,13 @@ function mindDetails(node, r) {
   } else if (node.latest) {
     copy = r.pulse || r.reply || z?.excerpt || s?.summary || ''
     meta =
-      (r.reply ? 'Latest reply' : r.pulse ? 'Latest update' : r.status) +
+      (r.portable && s?.source === 'Terra Medium'
+        ? 'Terra Medium · Stage summary'
+        : r.reply
+          ? 'Latest reply'
+          : r.pulse
+            ? 'Latest update'
+            : r.status) +
       (r.pulseTime || r.replyTime || r.updated ? ' · ' + recent(r.pulseTime || r.replyTime || r.updated) : '')
     primary = update(r.count)
     secondary = detail
@@ -1048,7 +1054,7 @@ function mindAction(b) {
       if (isMindFolded(node) && node.children.length) openPath(node)
       render(true)
       revealPoint(node.key)
-      if (kind==='stage'||kind==='step') return progressPanel(i,(z||s).last)
+      if (kind === 'stage' || kind === 'step') return progressPanel(i, (z || s).last)
       return
   }
 }

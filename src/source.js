@@ -55,7 +55,8 @@ function handoff(text) {
     text.match(/(?:^|[.?!)]+\s+)next,?\s+(?:i|we)(?:['’]ll| will)\s+([^\n]{4,})/i)
   return m ? phrase(m[1]) : ''
 }
-const excerpt = (t) => t.answer || t.activity.at(-1)?.text || t.questions[0] || (t.portable ? t.title : '')
+const excerpt = (t) =>
+  t.caption || t.answer || t.activity.at(-1)?.text || t.questions[0] || (t.portable ? t.title : '')
 // Compress a busy turn into contiguous progress groups without dropping any updates.
 function progressGroups(t) {
   if (t.activity.length < 2) return []
@@ -112,7 +113,7 @@ function validateGroups(groups) {
   )
     throw Error('Remove the overlapping group first.')
 }
-function outline(xs, groups) {
+function outline(xs, groups, edits) {
   const blocks = []
   for (const t of xs) {
     const g = groups.find((g) => g.first <= t.number && g.last >= t.number)
@@ -120,9 +121,11 @@ function outline(xs, groups) {
     const { phase, title, follow } = phaseOf(t)
     t.title = title
     t.moments = t.portable ? [] : progressGroups(t)
-    const next = !last || last.g !== g || (!g && phase && phase !== last.phase)
+    const renamed = edits?.labels[edits.id + ':' + t.id]
+    const stepName = edits?.labels[edits.id + ':step:' + t.id]
+    const next = !last || last.g !== g || (!g && (renamed || (phase && phase !== last.phase)))
     if (next) blocks.push({ phase: phase || 'Explore', g, items: [] })
-    blocks.at(-1).items.push({ t, follow })
+    blocks.at(-1).items.push({ t, follow: follow && !stepName })
   }
   function span(a, b, title) {
     const list = xs.slice(a.number - 1, b.number)
@@ -166,7 +169,8 @@ function outline(xs, groups) {
       summary: shortText(excerpt(last), 220),
       steps,
       moments,
-      source: g ? 'Your group' : 'Local grouping',
+      earlier: last.earlier,
+      source: g ? 'Your group' : last.caption ? 'Terra Medium' : 'Local grouping',
     }
   })
 }

@@ -8,3 +8,9 @@ pulse.html
 Task Map.html
 
 labels.json
+terra-cache.json
+terra-usage.json
+pause-terra
+live.lock
+status.json
+helper-*.py

@@ -10,7 +10,7 @@
       <button class="connect" id="connect"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M8 19H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-5l-5 3zM8 10h8m-8 4h5"/></svg>Ask Codex</button>
       <button id="demo"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M5 3.8q0-1.2 1.2-.6l10 6q1.1.8 0 1.6l-10 6Q5 17.4 5 16.2Z"/></svg>Try demo</button>
     </div>
-    <div class="privacy"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2M10 12v3"/></svg>Your map opens on this device. No uploads.</div>
+    <div class="privacy"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="8" width="13" height="10" rx="2"/><path d="M6 8V6a4 4 0 0 1 8 0v2M10 12v3"/></svg>Your map stays on this device. Summaries use Codex.</div>
   </div>
   <div class="example">
     <button id="example" aria-label="Open the Trail guide demo in Projects">
@@ -35,8 +35,12 @@
 </div>
 <dialog class="portal" id="picker" aria-labelledby="pickTitle" aria-describedby="connectInfo">
   <div class="between"><h2 id="pickTitle" aria-live="polite">Set up live tracking</h2><button aria-label="Close" class="exit">×</button></div>
-  <p id="connectInfo">Paste one prompt into Codex on this computer. Codex will start live updates and open your private map in Chrome.</p>
-        <button class="connect" id="copySetup">
+  <p id="connectInfo">Send one prompt to Codex on this computer. Your live map opens in Chrome.</p>
+  <section class="terraSetup">
+    <strong>Automatic summaries · Terra Medium</strong>
+    <p>Short excerpts from tracked conversations go to Codex. This uses your signed-in allowance, even with Chrome closed. Ask Codex to pause summaries at any time.</p>
+  </section>
+  <button class="connect" id="copySetup">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
           <span aria-live="polite">Copy setup prompt</span>
         </button>
@@ -51,12 +55,13 @@
   <div class="between"><h2 id="guideTitle">How it works</h2><button aria-label="Close" class="exit">×</button></div>
   <p>Choose <strong>Ask Codex</strong>, then <strong>Copy setup prompt</strong>. Your browser also saves a small helper. Send the prompt in Codex on this computer. Codex checks the helper, starts it in the background and verifies that your map is updating.</p>
   <p>Your map opens in Chrome and updates automatically. Closing the tab leaves tracking on until logout or shutdown. Ask Codex to stop or resume tracking whenever you like.</p>
+  <p><strong>Terra Medium</strong> summarizes short excerpts of visible requests, replies and progress. The helper starts up to eight requests per day and stops starting new ones after 8,000 reported tokens. The last request can exceed that threshold. Select Live for usage.</p>
   <p><strong>Home</strong> follows your Codex pins, or up to four recent conversations if none are pinned. Changes you make here stay in this tab.</p>
   <p><strong>Projects</strong> follows each task through stages, turns and forks. Select a purple card to open a branch. Right-click a card to rename or fold it.</p>
   <button class="connect" id="guideDemo">Try the fictional demo</button>
 </dialog>
 <dialog class="portal" id="connection" aria-labelledby="sourceTitle">
   <div class="between"><h2 id="sourceTitle">Demo projects</h2><button aria-label="Close" class="exit">×</button></div>
-  <p>These fictional examples have written labels and sample replies. Live maps use local activity labels and omit raw replies. Choose Ask Codex on the start screen to set up live tracking.</p>
+  <p>These fictional examples have written labels and sample replies. Live maps show Terra Medium summaries and activity labels. Raw replies stay out of the dashboard. Choose Ask Codex on the start screen to set up live tracking.</p>
   <button id="disconnect">Exit demo</button>
 </dialog>

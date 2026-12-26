@@ -8,7 +8,12 @@ const { chromium } = require('playwright'),
   { execFileSync } = require('node:child_process')
 ;(async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'Task Map test '))
-  const env = { ...process.env, HOME: base, CODEX_HOME: path.join(base, 'settings') }
+  const env = {
+    ...process.env,
+    TASK_MAP_DISABLE_AUTO: '1',
+    HOME: base,
+    CODEX_HOME: path.join(base, 'settings'),
+  }
   const py = (...args) =>
     execFileSync(process.env.PYTHON || 'python3', ['-I', '-B', ...args], {
       env,
@@ -44,7 +49,11 @@ with patch.object(sys,'platform','darwin'), patch.object(subprocess,'run') as op
       helper,
     )
     assert.match(launch, /Verified live updates/)
-    const root = path.join(base, '.task-map', fs.readdirSync(path.join(base, '.task-map'))[0])
+    const root = path.join(
+      base,
+      '.task-map',
+      fs.readdirSync(path.join(base, '.task-map')).find((s) => /^[a-f0-9]{20}$/.test(s)),
+    )
     const status = () => JSON.parse(fs.readFileSync(path.join(root, 'status.json')))
     const first = status()
     assert.equal(launch.trim().split('\n').at(-1), first.output)
@@ -131,6 +140,65 @@ with patch.object(sys,'platform','darwin'), patch.object(subprocess,'run') as op
     assert.equal(await p.evaluate(() => history.length), size)
     assert.deepEqual(errors, [])
     console.log('Setup reuse, stop, automatic reconnection and network isolation passed.')
+    // Render a controlled sequence of local feeds on a separate synthetic dashboard.
+    // Neither the tested live reader nor the real Codex account is modified here.
+    const demo = path.join(base, 'feed-test')
+    fs.mkdirSync(demo)
+    const simulated = path.join(demo, 'Task Map.html')
+    fs.copyFileSync(first.output, simulated)
+    const emit = (phase) =>
+      py(
+        '-c',
+        `import runpy,sys,time,pathlib
+ns=runpy.run_path(sys.argv[1])
+now=int(time.time())
+phase=int(sys.argv[3])
+turns=[dict(start=now-80+i,time=now-78+i,state='done',stage='Review hiking routes',label='Review trail data') for i in range(3)]
+turns[-1].update(state='open',updates=1,progress=[dict(time=now-1,label='Count junctions')])
+thread=dict(id='test',name='Trail guide',pinned=True,turns=turns)
+stats=dict(state='working',covered=0,total=1,calls=1,input=0,output=0,pending=1,running='test')
+if phase:
+    thread.update(terra=dict(covered=3,time=now-10,current=phase==1),goal='Plan a hiking guide')
+    for i,v in enumerate(turns):
+        v.update(stage='Choose local trails' if i==0 else 'Mark trail junctions',label=['Find loop trails','Count the turns','Draw arrows'][i])
+    turns[-1].update(caption='Marked the three junctions on the map.')
+    stats.update(state='current',covered=1,pending=0,running=None,input=432,output=155)
+if phase>1:
+    stats.update(state='unknown',calls=2,pending=1)
+    turns[-1].update(earlier=True,updates=2)
+    turns[-1]['progress'].append(dict(time=now,label='Check at low zoom'))
+doc=dict(taskMap=1,generatedBy=ns['VERSION'],captured=now,live=True,threads=[thread],summaries=stats)
+ns['atomic'](pathlib.Path(sys.argv[2])/'pulse.html',ns['pulse_bytes'](doc))`,
+        driver,
+        demo,
+        String(phase),
+      )
+    emit(0)
+    await p.goto(pathToFileURL(simulated).href)
+    await p.locator('[data-cmd=select]').first().click()
+    await p.locator('#drawer[open] #progressBody[data-n="3"]').waitFor()
+    emit(1)
+    await p.locator('#drawer[open] .stageCaption').waitFor()
+    assert.equal(await p.innerText('#drawerTitle'), 'Mark trail junctions')
+    assert.match(await p.innerText('.stageCaption'), /Marked the three junctions/)
+    assert.equal(await p.locator('.stageSteps button').count(), 2)
+    emit(2)
+    await p.locator('#drawer .lastNote').filter({ hasText: 'Check at low zoom' }).waitFor()
+    assert.match(await p.innerText('.stageCaption'), /Earlier summary/)
+    assert.equal(await p.getAttribute('#progressBody', 'data-n'), '3')
+    await p.keyboard.press('Escape')
+    await p.locator('.sync').click()
+    await p.locator('#summaryDetails').waitFor()
+    assert.match(await p.innerText('#terraUsage'), /432 input .* 155 output/)
+    assert.match(await p.innerText('#terraStatus'), /midnight/)
+    assert.match(await p.innerText('#terraCoverage'), /1 of 1 summarized/)
+    await p.click('#disconnect')
+    await p.click('[data-page=custom]')
+    await p.locator('.pointMain').filter({ hasText: 'Draw arrows' }).first().click()
+    await p.locator('#drawer[open] .stageCaption').waitFor()
+    assert.match(await p.innerText('.stageCaption'), /Earlier summary/)
+    assert.deepEqual(errors, [])
+    console.log('Terra summary arrival, open drawer, new updates, usage limits and Projects passed.')
   } finally {
     try {
       run('--stop')
