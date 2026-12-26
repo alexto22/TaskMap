@@ -2,7 +2,9 @@
 
 **Task Map** shows where each Codex conversation left off, which threads branched, and what’s running now. Follow your work in Chrome while Codex runs on your computer.
 
-[Try the demo](#try-the-demo) · [Home](#home) · [Projects](#projects) · [Set up live tracking](#set-up-live-tracking) · [Terra Medium](#automatic-summaries) · [Privacy](#privacy)
+**[Open Task Map](https://alexto22.github.io/TaskMap/)** · [Home demo](https://alexto22.github.io/TaskMap/#demo) · [Projects demo](https://alexto22.github.io/TaskMap/#projects-demo) · [Download TaskMap.html](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html)
+
+[Set up live tracking](#set-up-live-tracking) · [Automatic summaries](#automatic-summaries) · [Privacy](#privacy)
 
 ## Home
 
@@ -26,13 +28,13 @@ Click a stage or step once in either view. The sidebar shows where it fits, the 
 
 ## Try the demo
 
-[Download Task Map](https://github.com/alexto22/TaskMap/archive/refs/heads/main.zip), unzip it and open **dist/index.html** in desktop Chrome. Choose **Try demo** to explore the four fictional projects above. The demo works offline without access to your Codex data. Its written examples include fictional reply text. Live tracking shows summaries, activity labels and counts. The dashboard omits the raw replies.
+[Try the demo in your browser](https://alexto22.github.io/TaskMap/#demo) or [download TaskMap.html](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html) and open it in desktop Chrome. Choose **Try demo** to explore four fictional projects. The demo works offline without access to your Codex data. Its written examples include fictional reply text. Live tracking shows summaries, activity labels and counts. The dashboard omits the raw replies.
 
 For a longer conversation, choose **Try a 69-turn fork** on the start screen. Follow the print edition branch to see its 10 turns counted separately from the shared history.
 
 ## Set up live tracking
 
-On the computer running Codex, open **dist/index.html** from the [download](https://github.com/alexto22/TaskMap/archive/refs/heads/main.zip).
+On the computer running Codex, [open Task Map](https://alexto22.github.io/TaskMap/) in desktop Chrome.
 
 1. Choose **Ask Codex → Copy setup prompt**. Chrome also saves a small helper for Codex.
 2. Paste the prompt into Codex and send it. Codex checks the helper, starts tracking and opens your private map in Chrome after two updates.
