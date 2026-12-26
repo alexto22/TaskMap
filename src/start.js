@@ -95,6 +95,8 @@ el('disconnect').onclick = () => {
 }
 function openSetupLink() {
   if (webMode || !location.hash) return
+  if (location.hash === '#demo' || location.hash === '#projects-demo')
+    return enterMap({ api: demoAPI }, 'demo', location.hash === '#demo' ? '#home' : '#projects/project/trail')
   const show = location.hash === '#connect'
   history.replaceState(null, '', location.href.split('#')[0])
   if (show && !picker.open) picker.showModal()

@@ -2526,6 +2526,11 @@ function turnSearch() {
 
 // One turn on demand, using only the ordinary progress notes visible to the user.
 // Stay on the same turn if the user is reading when a new turn begins.
+drawer.addEventListener('click',event=>{
+  if(event.target!==drawer || !el('progressBody'))return
+  const box=drawer.getBoundingClientRect()
+  if(event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom)drawer.close()
+})
 function progressPanel(i, n = rec(i).count) {
   const r = rec(i),
     stage = r.stages.find((s) => s.first <= n && s.last >= n)
@@ -2533,17 +2538,18 @@ function progressPanel(i, n = rec(i).count) {
     notice('This turn is unavailable.')
     return
   }
+  const list=parts(stage)
+  const chosen=list.find(z=>z.first<=n && z.last>=n)
+  const heading=chosen ? stepTitle(i,chosen) : titleOf(i,stage)
+  const jump = (j,label) => btn('inspectTurn',i,label,'','flat','data-n="'+j+'"')
   drawer.innerHTML =
-    '<div class="between"><h2 id="drawerTitle" tabindex="-1" autofocus>Turn ' +
-    n +
-    ' · Progress</h2><div class="tools">' +
-    tool('closeDrawer', '', 'Close', 'close') +
-    '</div></div>' +
-    '<p class="muted summaryName">' +
-    esc(nameOf(i)) +
-    ' · ' +
-    esc(titleOf(i, stage)) +
-    '</p>' +
+    '<div class="between"><h2 id="drawerTitle" tabindex="-1" autofocus>'+esc(titleOf(i,stage))+'</h2>'+
+      tool('closeDrawer','','Close','close')+'</div>'+
+    '<p class="muted summaryName">'+esc(nameOf(i))+' · '+esc(range(stage))+'</p>'+
+    (list.length>1?'<nav class="stageSteps" aria-label="Steps in this stage">'+list.map(z=>
+     '<button data-cmd="inspectTurn" data-id="'+esc(i)+'" data-n="'+z.last+'" aria-current="'+(chosen===z)+'"><span>'+esc(stepTitle(i,z))+'</span><small>'+esc(range(z))+'</small></button>').join('')+'</nav>':'')+
+    '<div class="turnNav">'+ (n>stage.first?jump(n-1,'← Previous'):'<span></span>')+'<strong>Turn '+n+'</strong>'+(n<stage.last?jump(n+1,'Next →'):'<span></span>')+'</div>'+
+    (heading!==titleOf(i,stage)?'<h3 class="turnHeading">'+esc(heading)+'</h3>':'')+
     '<div id="progressBody" data-id="' +
     i +
     '" data-n="' +
@@ -2554,6 +2560,9 @@ function progressPanel(i, n = rec(i).count) {
     '</div>'
   if (!drawer.open) drawer.showModal()
   drawer.scrollTop = 0
+  const current = drawer.querySelector('.stageSteps [aria-current=true]')
+  if(current) current.parentNode.scrollTop=current.offsetTop-current.parentNode.clientHeight/2+current.clientHeight/2
+  el('drawerTitle').focus({preventScroll:true})
   refreshProgress()
 }
 async function refreshProgress() {
@@ -3028,6 +3037,7 @@ async function handle(b) {
       return stagesMenu(b, i)
     case 'full':
     case 'step':
+      if (cmd === 'step' && page === 'home') return progressPanel(i,parts(stageOf(i,stage))[Number(step)].last)
       return openFocus(i, stage, step == null ? -1 : Number(step))
     case 'stageFocus':
       return selectStage(rec(focusId).stages.findIndex((a) => a.id === stage))
@@ -3036,8 +3046,14 @@ async function handle(b) {
         rec(focusId).stages.indexOf(currentStage()),
         parts(currentStage()).findIndex((a) => a.id === step),
       )
-    case 'select':
-      return select(i, stage)
+    case 'select': {
+      const s=stageOf(i,stage)
+      if(!s) return
+      select(i, stage,true)
+      return progressPanel(i,s.last)
+    }
+    case 'inspectTurn':
+      return progressPanel(i, Number(n))
     case 'dismiss':
       selection = null
       dockDismissed = true

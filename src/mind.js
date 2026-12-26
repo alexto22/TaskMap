@@ -1044,12 +1044,12 @@ function mindAction(b) {
       if (kind === 'next' && !node.hint) return plan(i, rec(i).count)
       if (kind === 'branch') return chooseProject(link.child)
       if (kind === 'plan') return showPlans(i, node.plan.id)
-      if ((mindPick === key || (!mindPick && node.latest)) && kind === 'step')
-        return z.first === z.last ? progressPanel(i, z.first) : openFocus(i, s.id, parts(s).indexOf(z))
       mindPick = node.latest ? '' : key
       if (isMindFolded(node) && node.children.length) openPath(node)
       render(true)
-      return revealPoint(node.key)
+      revealPoint(node.key)
+      if (kind==='stage'||kind==='step') return progressPanel(i,(z||s).last)
+      return
   }
 }
 

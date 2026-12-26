@@ -6,7 +6,7 @@
 
 ## Home
 
-See your pinned Codex threads together. Read each row from left to right, then select a stage to see the steps and latest update below.
+See your pinned Codex threads together. Read each row from left to right, then click a stage to open its steps and progress in the sidebar.
 
 ![Home shows four fictional projects, two active tasks and the three steps in Test offline mode.](docs/images/home.png)
 
@@ -18,9 +18,15 @@ Follow a single task from its goal to the current turn. In **Trail guide**, the 
 
 Select a collapsed group to see its steps. Right-click a card to rename or collapse it. Changes stay in the current tab.
 
+### Inspect a step
+
+Click a stage or step once in either view. The sidebar shows where it fits, the selected turn and earlier updates. Move between turns with **Previous** and **Next**. Press **Esc** to return to the map.
+
+![The sidebar highlights Design trail markers inside Build the map, with turn navigation and a progress panel.](docs/images/sidebar.png)
+
 ## Try the demo
 
-[Download Task Map](https://github.com/alexto22/TaskMap/archive/refs/heads/main.zip), unzip it and open **dist/index.html** in desktop Chrome. Choose **Try demo** to explore the four fictional projects above. The demo works offline without access to your Codex data.
+[Download Task Map](https://github.com/alexto22/TaskMap/archive/refs/heads/main.zip), unzip it and open **dist/index.html** in desktop Chrome. Choose **Try demo** to explore the four fictional projects above. The demo works offline without access to your Codex data. Its written examples include fictional reply text. Live tracking shows activity labels and counts, keeping chat text out of the dashboard.
 
 For a longer conversation, choose **Try a 69-turn fork** on the start screen. Follow the print edition branch to see its 10 turns counted separately from the shared history.
 
@@ -48,7 +54,7 @@ The helper reads local session records and writes the dashboard under `~/.task-m
 <details>
 <summary>Coverage and limitations</summary>
 
-The helper tracks up to 12 threads, starting with pins and their related branches. With no pins it starts with up to four recent conversations. The local index covers up to 200 threads, or 320 recent log filenames when the index is unavailable. A branch needs a recorded relationship and both threads. Missing records can affect counts and fork positions.
+The helper uses task verbs and a built-in topic vocabulary. When a topic is unknown it can fall back to the project name. Existing reviewed labels take priority when their thread and turn match. The helper tracks up to 12 threads, starting with pins and their related branches. With no pins it starts with up to four recent conversations. The local index covers up to 200 threads, or 320 recent log filenames when the index is unavailable. A branch needs a recorded relationship and both threads. Missing records can affect counts and fork positions.
 
 The reader accepts up to 8 MiB and 12,000 turns. Activity labels are approximate. A next step appears when available.
 

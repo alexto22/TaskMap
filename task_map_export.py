@@ -2,7 +2,7 @@
 """Run a private live Task Map in Chrome. Python 3.7+.
 
 No network, account credentials or changes to Codex. Local data can
-contain private project titles. Labels come from fixed phrases, never raw chat.
+contain private project titles. Labels use reviewed names or local topic rules.
 Use --anonymous to replace titles too. Ask Codex to use --stop to end live tracking.
 """
 import argparse
@@ -45,6 +45,110 @@ RULES = [
     ("Release", "Prepare delivery", r"release|share|export|package|deploy|publish|deliver"),
 ]
 RULES = [(s, l, re.compile(r"\b(?:" + pattern + r")\b", re.I)) for s, l, pattern in RULES]
+
+
+# Use task objects instead of exposing the classifier's internal phase as a title.
+# Only curated vocabulary can reach a new label. Never copy free-form message text.
+TOPICS = [
+    (r"sidebar|side bar|side panel|detail drawer", "step sidebar"),
+    (r"stage (?:title|name|label)s?|child (?:name|label)s?|step (?:name|label)s?", "stage labels"),
+    (r"pin(?:ned|s)? (?:threads?|projects?|sync)|sync.{0,20}pin", "pinned threads"),
+    (r"forks?|bran(?:ch|ches|ching)", "branch history"),
+    (r"live (?:tracking|map|updates?|setup)|setup prompt", "live tracking"),
+    (r"offline search", "offline search"),
+    (r"offline (?:mode|support)", "offline mode"),
+    (r"offline (?:map|guide)", "the offline map"),
+    (r"trail markers?", "trail markers"),
+    (r"route data", "route data"),
+    (r"map tiles?", "map tiles"),
+    (r"elevation profiles?", "elevation profiles"),
+    (r"signal loss", "signal loss"),
+    (r"trail (?:paths?|routes?)", "trail routes"),
+    (r"data import", "data import"),
+    (r"project (?:tabs?|selector)", "project navigation"),
+    (r"web ?site", "the website"),
+    (r"branch (?:labels?|names?)", "branch names"),
+    (r"live (?:data|feed)", "the live feed"),
+    (r"dark (?:mode|theme)|night mode", "dark mode"),
+    (r"(?:sign[ -]?in|log[ -]?in|authenticat\w*)", "sign-in"),
+    (r"release notes?|changelogs?", "release notes"),
+    (r"pull requests?", "pull requests"),
+    (r"unit tests?", "unit tests"),
+    (r"mobile (?:layout|view|page)", "mobile layout"),
+    (r"search (?:bar|results?|filters?)", "search results"),
+    (r"data (?:quality|integrity)", "data quality"),
+    (r"test (?:suite|coverage|cases?)", "test coverage"),
+    (r"false (?:alarms?|positives?)", "false positives"),
+    (r"readme", "the README"),
+    (r"github", "the repository"),
+    (r"api", "the API"),
+    (r"css|styling", "page styles"),
+    (r"pdf", "the PDF"),
+    (r"ui|interface", "the interface"),
+    (r"csv", "CSV data"),
+    (r"privacy|redact\w*", "privacy controls"),
+    (r"performance|latency", "performance"),
+    (r"error handling", "error handling"),
+    (r"deploy\w*", "deployment"),
+    (r"checkpoint", "a checkpoint"),
+]
+OBJECTS = """account alert analysis annotation application article audit backup banner benchmark browser bug button candidate caption chart citation code color column component configuration connection content contrast dashboard data database dataset date demo design diagram directory document download draft email evidence example experiment export feature figure file filter folder font format form function graph guide header history hypothesis image index installation label layout link list logo map manuscript marker menu message method metric model navigation notification outline package page palette panel paper paragraph parser permission pipeline plan plot presentation preview project prompt query ranking record reference report repository request response result review route sample schema script search section session setting setup slide source spreadsheet statistics style summary table template test text theme thread timeline title tool tracking update upload validation version video website workflow""".split()
+OBJECT_RE = re.compile(r"\b(" + "|".join(OBJECTS) + r")(s?)\b", re.I)
+TOPICS = [(re.compile(r"\b(?:" + p + r")\b", re.I), v) for p, v in TOPICS]
+VERB = re.compile(
+    r"\b(add|analyze|audit|build|change|check|compare|create|design|edit|enable|expand|explain|explore|export|find|fix|improve|inspect|map|plan|prepare|publish|reduce|remove|rename|review|revise|run|search|set up|simplify|test|trace|update|validate|verify|write)(?:s|ed|ing)?\b",
+    re.I,
+)
+
+
+def task_label(text):
+    if not isinstance(text, str):
+        return None
+    text = re.split(r"(?im)^#+\s*My request(?: for Codex)?:?\s*", text)[-1].strip()
+    if text.startswith(("#", "<", "::", "\x60")):
+        return None
+    text = re.sub(r"https?://\S+|\S*[/@\\]\S*|\x60[^\x60]*\x60", " ", text[:340])
+    verb = VERB.search(text)
+    tail = text[verb.end() :] if verb else text
+    topic = next((name for pattern, name in TOPICS if pattern.search(tail)), None)
+    if not topic:
+        m = OBJECT_RE.search(tail)
+        if not m:
+            return None
+        noun = m[1].lower()
+        topic = (
+            noun + "s"
+            if m[2]
+            else noun
+            if noun in ("data", "evidence", "code", "content", "tracking", "statistics")
+            else "the " + noun
+        )
+    action = verb[1].capitalize() if verb else "Review"
+    if action.lower() == topic.replace("the ", ""):
+        return None
+    return action + " " + topic
+
+
+def label_cache(root):
+    path = root / "labels.json"
+    try:
+        if not private_file(path, root) or path.stat().st_size > 2000000:
+            return {}
+        data = json.loads(path.read_bytes())
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {}
+
+
+def anchored_label(cache, thread, turn):
+    if not isinstance(turn, str):
+        return None
+    pair = cache.get(sha256(encoded([thread, turn])).hexdigest())
+    if isinstance(pair, list) and len(pair) == 2 and all(safe_name(x) for x in pair):
+        return pair
+    return None
 
 
 def category(text):
@@ -307,6 +411,7 @@ class Log:
             return
         if item.get("type") in ("user_message", "UserMessage") and not t["action"]:
             t["action"] = category(text)
+            t["subject"] = t.get("subject") or task_label(text)
         if item.get("type") in ("agent_message", "AgentMessage") and text:
             if not any(
                 o.get("phase") == "commentary" or o.get("channel") == "commentary"
@@ -314,7 +419,10 @@ class Log:
             ):
                 return
             action = category(text)
-            label = action[1] if action else "Progress update"
+            topic = task_label(text)
+            if topic and not t.get("subject"):
+                t["subject"] = topic
+            label = topic or (action[1] if action else "Progress update")
             if t["progress"] and t["progress"][-1] == dict(time=date, label=label):
                 return
             t["updates"] += 1
@@ -335,6 +443,7 @@ class Export:
         self.root = self.home / "sessions"
         self.selected, self.anonymous = tuple(selected), anonymous
         self.cache, self.meta, self.keys = {}, {}, []
+        self.labels = {}
         self.last_scan = -1000
 
     def files_for(self, key, path):
@@ -433,12 +542,33 @@ class Export:
                 continue
             steps = []
             phase = "Explore"
-            for _, t in own[key]:
+            subject = safe_name(name) if not self.anonymous else ""
+            for tid, t in own[key]:
                 phase, label = t["action"] or (phase, "Continue work" if steps else "Start project")
+                stage = phase
+                if not self.anonymous:
+                    saved = anchored_label(self.labels, key, tid)
+                    if saved:
+                        stage, label = saved
+                    elif t.get("subject"):
+                        stage = label = t["subject"]
+                    elif steps and not t["action"]:
+                        stage = steps[-1]["stage"]
+                    else:
+                        verb = {
+                            "Explore": "Explore",
+                            "Design": "Plan",
+                            "Build": "Develop",
+                            "Verify": "Check",
+                            "Release": "Prepare",
+                        }.get(phase, "Review")
+                        stage = (verb + " · " + subject) if subject else label
                 step = {k: t[k] for k in ("start", "time", "state", "updates") if t[k]}
                 if t["progress"]:
                     step["progress"] = t["progress"]
-                steps.append(dict(step, stage=phase, label=label))
+                    if self.anonymous:
+                        step["progress"] = [dict(event, label="Progress update") for event in t["progress"]]
+                steps.append(dict(step, stage=stage, label=label))
             title = (not self.anonymous and safe_name(name)) or "Conversation " + str(len(threads) + 1)
             row = dict(id=pseudonym(key), name=title, turns=steps, pinned=pin, partial=partial[key])
             if parent != key and own.get(parent):
@@ -824,6 +954,8 @@ def stream(root, folder, export, dashboard=False):
     with lock:
         token = os.urandom(16).hex()
         request = root / ("stop-" + token)
+        if dashboard and not export.anonymous:
+            export.labels = label_cache(root)
         doc = export.build(True)
         if dashboard:
             publish(root, doc, token)

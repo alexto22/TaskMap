@@ -137,6 +137,17 @@ def run():
         a = app.Export(home)
         doc = a.build(True)
         check(doc)
+        assert app.task_label("Check route data for private sentinel") == "Check route data"
+        assert app.task_label("Design trail markers") == "Design trail markers"
+        assert app.task_label("Fix the sidebar") == "Fix step sidebar"
+        assert app.task_label("Build private sentinel") is None
+        assert doc["threads"][0]["turns"][0]["stage"] == "Develop · Travel guide"
+        key = app.sha256(app.encoded(["main-secret-id", "1"])).hexdigest()
+        a.labels = {key: ["Explore trail routes", "Check route data"]}
+        changed = a.build(True)["threads"][0]["turns"]
+        assert changed[0]["stage"] == "Explore trail routes" and changed[0]["label"] == "Check route data"
+        assert changed[1]["stage"] != "Explore trail routes"
+        a.labels = {}
         assert app.Export(home, anonymous=True).build()["threads"][0]["name"] == "Conversation 1"
         assert doc["threads"][1]["turns"][-1]["state"] == "open"
         token = app.write_map(output, doc)
