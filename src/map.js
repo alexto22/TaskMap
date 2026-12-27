@@ -2766,8 +2766,12 @@ async function refreshProgress() {
         '</details>' +
         entries.slice(end).join('')
     }
-    const caption = turn.portable && r.stages.find((s) => n >= s.first && n <= s.last)
+    const caption = (turn.portable || webMode === 'demo') && r.stages.find((s) => n >= s.first && n <= s.last)
     const body =
+      (caption?.demoCaption
+        ? '<section class="stageCaption"><strong>Stage summary</strong><p>' +
+          esc(caption.demoCaption) + '</p></section>'
+        : '') +
       (caption?.source === 'Terra Medium'
         ? '<section class="stageCaption"><strong>Terra Medium · ' +
           (caption.earlier ? 'Earlier summary' : 'Stage summary') +

@@ -584,3 +584,9 @@ dialog.portal {
 #summaryDetails summary {font-size:13px;color:var(--run);cursor:pointer}
 #summaryDetails #terraUsage {font-size:12px;line-height:1.6}
 @media(max-width:940px){#terraIndicator{display:none}}
+@media (min-width: 861px) and (max-height: 820px) {
+  .hero { padding-block: 24px 18px; }
+  .hero p { margin-block: 12px 18px; }
+  .example { min-height: 0; padding-block: 12px 16px; }
+  #exampleLink { margin-top: 10px; }
+}

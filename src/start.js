@@ -82,9 +82,13 @@ function enterMap(source, mode, hash) {
 for (const b of $$('.portal .exit')) b.onclick = () => b.closest('dialog').close()
 el('connect').onclick = () => picker.showModal()
 el('how').onclick = () => el('guide').showModal()
-el('guideDemo').onclick = el('demo').onclick = () => enterMap({ api: demoAPI }, 'demo', '#home')
+el('guideDemo').onclick = el('demo').onclick = () => enterMap({ api: demoAPI() }, 'demo', '#home')
 el('trailDemo').onclick = el('example').onclick = () =>
-  enterMap({ api: demoAPI }, 'demo', '#projects/project/trail')
+  enterMap({ api: demoAPI() }, 'demo', '#projects/project/trail')
+function openAtlas() {
+  enterMap({ api: demoAPI(true) }, 'demo', '#projects/project/atlas')
+}
+el('atlasDemo').onclick = openAtlas
 function showConnection() {
   if (!el('connection').open) el('connection').showModal()
 }
@@ -96,8 +100,9 @@ el('disconnect').onclick = () => {
 }
 function openSetupLink() {
   if (webMode || !location.hash) return
+  if (location.hash === '#long-demo') return openAtlas()
   if (location.hash === '#demo' || location.hash === '#projects-demo')
-    return enterMap({ api: demoAPI }, 'demo', location.hash === '#demo' ? '#home' : '#projects/project/trail')
+    return enterMap({ api: demoAPI() }, 'demo', location.hash === '#demo' ? '#home' : '#projects/project/trail')
   const show = location.hash === '#connect'
   history.replaceState(null, '', location.href.split('#')[0])
   if (show && !picker.open) picker.showModal()
@@ -107,31 +112,7 @@ openSetupLink()
 
 // The walkthrough uses fictional data only.
 function forkExample() {
-  const routes = [
-    'Harbor loop',
-    'West cliffs',
-    'Maple path',
-    'Lakeside',
-    'Stone ridge',
-    'Old mill',
-    'Market lane',
-    'Silver lake',
-    'Fern valley',
-    'Greenway',
-    'North quay',
-    'Sunrise hill',
-    'Pine pass',
-    'Lake trail',
-    'River bend',
-    'Hilltop',
-    'Upper dam',
-    'Birch wood',
-    'South beach',
-    'Quarry road',
-    'East pier',
-    'Canal towpath',
-    'Cedar bridge',
-  ]
+  const routes = cyclingRoutes()
   const start = Date.now() - 86400000 * 2
   function file(id, fork, questions) {
     const lines = [JSON.stringify({ type: 'session_meta', payload: { id, ...fork } })]
@@ -173,18 +154,7 @@ function forkExample() {
       name + ' loads offline with all route markers visible.',
     ]),
   ])
-  const print = file('print', { forked_from_id: 'atlas', forked_from_ordinal_exclusive: 7000 }, [
-    ['Design a print edition', 'The print edition will fold into three panels.'],
-    ['Sketch the front cover', 'The cover shows the route number and elevation.'],
-    ['Plan the route index', 'The index groups routes by distance.'],
-    ['Add the route key', 'The key distinguishes paved and gravel paths.'],
-    ['Add page numbers', 'Page numbers sit in the outside corners.'],
-    ['Build a distance scale', 'The scale now prints in kilometres.'],
-    ['Add elevation labels', 'Each high point has a label.'],
-    ['Check line weights', 'All paths remain distinct in grayscale.'],
-    ['Test page margins', 'The narrowest margin is 8 mm.'],
-    ['Check the folded proof'],
-  ])
+  const print = file('print', { forked_from_id: 'atlas', forked_from_ordinal_exclusive: 7000 }, printSteps())
   return [atlas, print]
 }
 el('forkDemo').onclick = async () => {

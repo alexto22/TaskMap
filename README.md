@@ -2,7 +2,7 @@
 
 **Task Map** shows where each Codex conversation left off, which threads branched, and what’s running now. Follow your work in Chrome while Codex runs on your computer.
 
-**[Open Task Map](https://alexto22.github.io/TaskMap/)** · [Home demo](https://alexto22.github.io/TaskMap/#demo) · [Projects demo](https://alexto22.github.io/TaskMap/#projects-demo) · [Download TaskMap.html](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html)
+**[Open Task Map](https://alexto22.github.io/TaskMap/)** · [Home demo](https://alexto22.github.io/TaskMap/#demo) · [Projects demo](https://alexto22.github.io/TaskMap/#projects-demo) · [115-turn demo](https://alexto22.github.io/TaskMap/#long-demo) · [Download v0.1.0](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html)
 
 [Set up live tracking](#set-up-live-tracking) · [Automatic summaries](#automatic-summaries) · [Privacy](#privacy)
 
@@ -10,7 +10,7 @@
 
 See your pinned Codex threads together. Read each row from left to right, then click a stage to open its steps and progress in the sidebar.
 
-![Home shows four fictional projects, two active tasks and the three steps in Test offline mode.](docs/images/home.png)
+![Home shows four fictional projects, two active tasks and the three steps in Navigate without signal.](docs/images/home.png)
 
 ## Projects
 
@@ -24,13 +24,19 @@ Select a collapsed group to see its steps. Right-click a card to rename or colla
 
 Click a stage or step once in either view. The sidebar shows where it fits, the selected turn and earlier updates. Move between turns with **Previous** and **Next**. Press **Esc** to return to the map.
 
-![The sidebar highlights Design trail markers inside Build the map, with turn navigation and a progress panel.](docs/images/sidebar.png)
+![The sidebar highlights Design trail markers inside Make trails easy to follow, with turn navigation and a progress panel.](docs/images/sidebar.png)
 
-## Try the demo
+## 115 turns in five stages
 
-[Try the demo in your browser](https://alexto22.github.io/TaskMap/#demo) or [download TaskMap.html](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html) and open it in desktop Chrome. Choose **Try demo** to explore four fictional projects. The demo works offline without access to your Codex data. Its written examples include fictional reply text. Live tracking shows summaries, activity labels and counts. The dashboard omits the raw replies.
+[Explore the Cycling atlas](https://alexto22.github.io/TaskMap/#long-demo). The team mapped 23 routes, then split off a **Print edition** at turn 69. The print branch has ten turns of its own. The original conversation continues through turn 115, where the team tests how to guide a rider back after a missed turn.
 
-For a longer conversation, choose **Try a 69-turn fork** on the start screen. Follow the print edition branch to see its 10 turns counted separately from the shared history.
+![Cycling atlas groups 115 turns into five stages. The print branch leaves the third stage, and the original thread continues to offline directions and detours.](docs/images/atlas.png)
+
+Select **Choose safe cycling routes** to expand the first 23 turns. Open the purple **Print edition** card to follow the other conversation.
+
+All demos use fictional projects, written summaries and sample replies. They work without access to your Codex data. Live tracking shows summaries, activity labels and counts. Raw replies stay out of the dashboard.
+
+The [v0.1.0 offline download](https://github.com/alexto22/TaskMap/releases/download/v0.1.0/TaskMap.html) includes the original demos. The updated examples are on the website.
 
 ## Set up live tracking
 
