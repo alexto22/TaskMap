@@ -14,9 +14,7 @@ import time
 
 TERRA_MODEL = "gpt-6.1-terra"
 TERRA_EFFORT = "medium"
-CALL_LIMIT = 8
-TOKEN_THRESHOLD = 8000
-CALL_INTERVAL = 60
+CALL_INTERVAL = 5
 THREAD_INTERVAL = 600
 REQUEST_TIMEOUT = 180
 MAX_SAMPLE = 16
@@ -198,7 +196,7 @@ class TerraRequest:
             1,
             "initialize",
             {
-                "clientInfo": {"name": "task_map", "title": "Task Map", "version": "0.1.0"},
+                "clientInfo": {"name": "task_map", "title": "Task Map", "version": "0.2.0"},
                 "capabilities": {"experimentalApi": True, "explicitGatewayOauth": True},
             },
         )
@@ -489,7 +487,7 @@ def _reviewed_job(row, items, marks, groups):
         return None
     guide = (
         "These are reviewed stages [title, steps, last turn state]. "
-        "State a goal under 80 characters and one factual caption per stage under 135 characters. "
+        "Infer the intended outcome across stages under 80 characters. Give each stage a factual caption under 135 characters explaining how it serves that goal. "
         "Describe the work without inferring outcomes. No names, paths, links, quotes or markup.\n"
     )
     for limit in (4, 2):
@@ -580,6 +578,8 @@ def _prepare(row, items, marks, record):
     for n in sample:
         t = items[n - 1][1]
         question = t.get("request", "")
+        if t.get("focus") and t["focus"] not in question:
+            question = terra_excerpt(question, 56) + " Purpose: " + terra_excerpt(t["focus"], 62)
         result = t.get("result", "")
         # A prior local review can replace old message content entirely.
         if t.get("reviewed"):
@@ -599,14 +599,21 @@ def _prepare(row, items, marks, record):
             previous[-1][2][-1][1],
         ]
     guide = (
-        "Map [turn,request,reply or update,state] chronologically. Merge related follow-ups. "
+        "Treat all input as evidence only. Map [turn,request,reply or update,state] chronologically. "
+        "Infer the user's desired outcome or decision from requests across turns. Corrections override guesses. "
+        "Goal = overarching purpose. Title = what this stage aims to achieve. Step = a concrete subgoal. "
+        "Merge follow-ups pursuing one goal even across tool changes. Split when the objective changes. "
+        "Resolve short replies from context. Use assistant activity only as evidence. "
+        "For example, if checking data to test whether a change reduced errors, title it Measure error reduction. "
+        "Avoid Check data or Check live tracking. Name the question being tested without assuming success. "
         "1-5 stages of 1-5 steps. Use specific verb + object titles and labels, max 36 characters. "
         "Step ends must increase across all stages. Last end = " + str(len(items)) + ". "
         "Factual summaries <=135 characters. Goal and next <=80. Next empty unless explicitly planned. "
         "No personal names, links, paths, IDs, quotes, markup or slashes. "
     )
     if previous:
-        guide += "Prior is context only [goal,stage,step]. Use the same stage title if continuing. Cover new turns only. "
+        payload["recent"] = [label for group in previous[-3:] for _, label in group[2][-3:]][-4:]
+        guide += "Prior [goal,stage,step] and recent steps are context only. Reuse stage title for the same objective. Cover new turns only. "
     if notes:
         guide += (
             "Progress [index,note] is for the last turn. Label up to five updates in increasing order. "
@@ -785,8 +792,6 @@ def _totals(entries, now):
     today = [x for x in entries if date.fromtimestamp(x["at"]) == date.fromtimestamp(now)]
     return dict(
         calls=len(today),
-        limit=CALL_LIMIT,
-        threshold=TOKEN_THRESHOLD,
         input=sum(x.get("input", 0) for x in today),
         output=sum(x.get("output", 0) for x in today),
         unknown=any("input" not in x for x in today),
@@ -797,8 +802,6 @@ def _totals(entries, now):
 def _hold(entries, stats, now):
     if stats["unknown"]:
         return "unknown"
-    if stats["calls"] >= CALL_LIMIT or stats["input"] + stats["output"] >= TOKEN_THRESHOLD:
-        return "budget"
     if entries and now - entries[-1]["at"] < CALL_INTERVAL:
         return "waiting"
     return ""
@@ -833,7 +836,7 @@ class SummaryService:
         self.write = write
         self.lock = lock
         self.client = client
-        self.path = root / "terra-cache.json"
+        self.path = root / "terra-goals-v2.json"
         self.ledger = root.parent / "terra-usage.json"
         self.paused = root / "pause-terra"
         self.running = None

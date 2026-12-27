@@ -11,13 +11,22 @@
     <div class="between"><h3>Terra Medium</h3><span id="terraCoverage"></span></div>
     <p id="terraStatus" role="status"></p>
     <p id="terraUsage"></p>
+    <button class="promptAction" id="toggleSummary"></button>
     <details><summary>Usage and privacy</summary>
       <p>Codex receives short excerpts of tracked requests, progress and replies through your ChatGPT sign-in. Cached results reopen without a model call. No other model is used.</p>
-      <p>Tracking can start up to eight summaries per day. New requests pause after 8,000 reported tokens or if usage is missing. The last request can take the total over that threshold.</p>
-      <p>Ask Codex to pause or resume Task Map summaries without stopping live updates.</p>
+      <p>Terra summarizes new or changed work using your Codex allowance. Task Map has no daily cap. If Codex omits usage, summaries pause until midnight.</p>
+      <p>A pause prevents new requests. A request already in progress may finish. Live tracking continues.</p>
     </details>
   </section>
-  <p>Tracking and automatic summaries continue after you close Chrome, until logout or shutdown. Ask Codex to stop or resume Task Map at any time.</p>
+  <p>Tracking continues after Chrome closes, until you stop it, log out or shut down.</p>
+  <details><summary>Stop tracking or uninstall</summary>
+    <p>Stop keeps your dashboard. Uninstall removes this dashboard and its helpers. Saved summaries stay unless you choose to erase them.</p>
+    <button class="promptAction" id="copyStop">Copy stop prompt</button>
+    <button class="promptAction" id="copyRemove">Copy uninstall prompt</button>
+    <label class="eraseChoice"><input id="eraseCache" type="checkbox"> Also erase this map’s cached summaries</label>
+  </details>
+  <p role="status" id="actionStatus"></p>
+  <details hidden id="reviewAction"><summary>View instruction</summary><p id="actionText"></p></details>
   <p class="smallprint">This map stays on your computer. Labels are approximate. Edits last for this tab and leave your Codex conversations unchanged.</p>
   <button id="disconnect">Done</button>
 </dialog>

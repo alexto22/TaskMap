@@ -2,7 +2,7 @@
 
 **Task Map** shows where each Codex conversation left off, which threads branched, and what’s running now. Follow your work in Chrome while Codex runs on your computer.
 
-**[Open Task Map](https://alexto22.github.io/TaskMap/)** · [Home demo](https://alexto22.github.io/TaskMap/#demo) · [Projects demo](https://alexto22.github.io/TaskMap/#projects-demo) · [115-turn demo](https://alexto22.github.io/TaskMap/#long-demo) · [Download v0.1.0](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html)
+**[Open Task Map](https://alexto22.github.io/TaskMap/)** · [Home demo](https://alexto22.github.io/TaskMap/#demo) · [Projects demo](https://alexto22.github.io/TaskMap/#projects-demo) · [115-turn demo](https://alexto22.github.io/TaskMap/#long-demo) · [Download v0.2.0](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html)
 
 [Set up live tracking](#set-up-live-tracking) · [Automatic summaries](#automatic-summaries) · [Privacy](#privacy)
 
@@ -36,16 +36,20 @@ Select **Choose safe cycling routes** to expand the first 23 turns. Open the pur
 
 All demos use fictional projects, written summaries and sample replies. They work without access to your Codex data. Live tracking shows summaries, activity labels and counts. Raw replies stay out of the dashboard.
 
-The [v0.1.0 offline download](https://github.com/alexto22/TaskMap/releases/download/v0.1.0/TaskMap.html) includes the original demos. The updated examples are on the website.
+The [offline download](https://github.com/alexto22/TaskMap/releases/latest/download/TaskMap.html) includes all three demos. Open **TaskMap.html** in Chrome. You can skip the separate Python file, which is for setup recovery.
 
 ## Set up live tracking
 
-On the computer running Codex, [open Task Map](https://alexto22.github.io/TaskMap/) in desktop Chrome.
+**Mac beta** · Use desktop Chrome on the Mac where you run Codex. You need local Codex sessions, Python 3.7 or later, and a compatible Codex installation with ChatGPT access to Terra Medium for automatic summaries.
 
-1. Choose **Ask Codex → Copy setup prompt**. Chrome also saves a small helper for Codex.
+[Open Task Map](https://alexto22.github.io/TaskMap/#connect) in Chrome.
+
+1. Choose **Ask Codex → Copy setup prompt**. Chrome requests a Python helper download. Leave it unopened.
 2. Paste the prompt into Codex and send it. Codex checks the helper, starts tracking and opens your private map in Chrome after two updates.
 
-Live tracking requires local Codex sessions and Python 3.7 or later. Your computer may ask you to approve the download or setup. You can inspect the prompt and helper before copying.
+You can inspect the prompt and helper before copying. Your Mac may ask you to approve setup. If Chrome blocks the download, Codex can retrieve the matching helper from this GitHub release and verify its SHA-256 checksum.
+
+**If setup stalls**, open **Ask Codex → Setup stuck? Ask Codex to repair it → Copy repair prompt**. Send it to Codex on the same Mac. It checks local Python, Chrome, Codex compatibility and the live feed. It may need your approval to install a missing dependency. An incompatible Codex version may still require an update.
 
 **Live** checks for changes every three seconds while the map is visible. Pins and new branches can take longer. If updates pause, the tab keeps your last view and reconnects when the helper resumes.
 
@@ -58,11 +62,19 @@ Closing the tab leaves tracking running until logout or shutdown. Ask Codex to *
 The helper sends short excerpts of visible requests, progress updates and replies from tracked conversations to GPT-6.1 Terra at medium effort through your ChatGPT sign-in to Codex. This uses your Codex allowance, including while Chrome is closed. It requires a compatible local Codex installation and access to that model. If Codex cannot confirm the sign-in, model, effort or tool isolation, the map continues with saved summaries and local labels. It won't select another model.
 
 - A new thread can show local labels while Terra prepares its first summary. Unchanged threads reuse saved results. Long histories are sampled. You can still open each recorded turn.
-- A visible update appears before the next summary. New requests are at least a minute apart. Changes to the same conversation wait at least ten minutes. An open turn needs six more updates before another summary.
-- The helper starts at most eight requests per local day across maps on this computer for the same user. It pauses new requests after 8,000 reported tokens or if usage is missing. The last request can take the total above 8,000.
+- A visible update appears before the next summary. Requests run one at a time, starting at least five seconds apart. Changes to the same conversation wait at least ten minutes. An open turn needs six more updates before another summary.
+- Task Map has no daily request or token cap. Summaries use your Codex allowance, including while Chrome is closed. If Codex omits usage, new summaries pause until local midnight.
 - Ask Codex to **pause Task Map summaries** or **resume Task Map summaries**. Pausing prevents new requests and keeps the live map running.
 
-Upgrading an older copy? Send the setup prompt from this version once, then use the dashboard it opens. Your existing reviewed labels take priority.
+Upgrading an older copy? Send the setup prompt from this version once, then use the dashboard it opens. The goal-based version rebuilds tracked summaries once. Reviewed labels retain priority.
+
+## Pause, stop or uninstall
+
+Click **Live** on your private dashboard, copy the instruction you want and send it in Codex. Copying alone leaves tracking unchanged.
+
+- **Pause** prevents new summary requests. A request in progress can finish. **Resume** restarts automatic summaries.
+- **Stop** ends the background helper and keeps your map. Run setup again to restart it.
+- **Uninstall** removes this dashboard and its installed helpers. Select **Also erase this map’s cached summaries** before copying to remove those too. Codex sessions, other maps, manually reviewed labels, usage records and files in your download folder stay in place.
 
 ## Privacy
 

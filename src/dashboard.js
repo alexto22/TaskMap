@@ -38,7 +38,6 @@ const summaryMessages = {
   waiting: 'New work is waiting for the next summary. Local labels appear immediately.',
   insufficient: 'Waiting for enough visible text to summarize.',
   paused: 'Automatic summaries are paused. Saved summaries remain available.',
-  budget: 'Daily summary limit reached. New requests resume automatically at local midnight.',
   unknown:
     'Codex did not report usage for a request. New summaries will resume automatically at local midnight.',
   login: 'Sign in to Codex with ChatGPT to use Terra Medium. The helper will retry.',
@@ -55,6 +54,7 @@ function showConnection() {
   const stats = info.summaries
   el('summaryDetails').hidden = !stats
   if (stats) {
+    el('toggleSummary').textContent = stats.state === 'paused' ? 'Copy resume prompt' : 'Copy pause prompt'
     el('terraCoverage').textContent = stats.covered + ' of ' + stats.total + ' summarized'
     el('terraStatus').textContent = info.live
       ? summaryMessages[stats.state] || 'Checking summary status…'
@@ -83,6 +83,41 @@ function showConnection() {
     : 'Reconnecting automatically. If tracking has stopped, ask Codex to resume Task Map.'
   if (!el('connection').open) el('connection').showModal()
 }
+// Local HTML has no write access. The helper applies changes only after the user sends the prompt.
+async function controlPrompt(action, flag) {
+  const scope = location.pathname.match(/\/([a-f0-9]{20})\/Task(?:%20| )Map\.html$/)?.[1]
+  const target = scope ? '~/.task-map/' + scope : 'the current Task Map installation'
+  const text = [
+    action + ' for this Task Map only. Locate ' + target + ' and verify the matching CODEX_HOME and helper from status.json.',
+    'Check the installed helper is a regular file in that scope whose SHA-256 matches its helper filename. Inspect it before running. Stop if the scope or helper is uncertain.',
+    'Use Python 3.7+ with -I -B and that helper with ' + flag + '. Verify the result. Leave all Codex sessions, settings and other maps untouched. Do not print private content.',
+  ].join(' ')
+  const field = el('actionText')
+  field.textContent = text
+  el('reviewAction').hidden = false
+  try {
+    await navigator.clipboard.writeText(text)
+    el('actionStatus').textContent = 'Copied. Paste into Codex and send to apply the change.'
+  } catch {
+    el('reviewAction').open = true
+    window.getSelection().selectAllChildren(field)
+    el('actionStatus').textContent = 'Press ⌘C to copy, then paste into Codex and send.'
+  }
+  el('actionStatus').scrollIntoView({ block: 'nearest' })
+}
+el('toggleSummary').onclick = () => webSource.info().summaries?.state === 'paused'
+  ? controlPrompt('Resume Terra Medium summaries using my Codex allowance', '--resume-summaries')
+  : controlPrompt('Pause new Terra summaries and keep tracking live', '--pause-summaries')
+el('copyStop').onclick = () => controlPrompt('Stop live tracking and keep all saved files', '--stop')
+el('copyRemove').onclick = () => el('eraseCache').checked
+  ? controlPrompt('Uninstall and erase cached summaries', '--uninstall --erase-cache')
+  : controlPrompt('Uninstall and preserve cached summaries', '--uninstall')
+el('connection').addEventListener('close', () => {
+  el('eraseCache').checked = false
+  el('reviewAction').hidden = true
+  el('reviewAction').open = false
+  el('actionStatus').textContent = ''
+})
 el('leave').onclick = showConnection
 el('disconnect').onclick = $('#connection .exit').onclick = () => el('connection').close()
 if (!/Mac/.test(navigator.platform)) $('.searchKey kbd').textContent = 'Ctrl K'

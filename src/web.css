@@ -590,3 +590,12 @@ dialog.portal {
   .example { min-height: 0; padding-block: 12px 16px; }
   #exampleLink { margin-top: 10px; }
 }
+.portal .promptAction {
+  margin: 4px 5px 10px 0; padding: 8px 11px; font: inherit; font-size: 13px;
+  color: var(--run); border: 1px solid var(--line); border-radius: 8px;
+}
+.portal .promptAction:hover { background: var(--lite); }
+#repairText, #actionText { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+#connection summary, #picker #repair summary { color: var(--run); font-size: 13px; cursor: pointer; }
+.eraseChoice { display: block; font-size: 13px; }
+#actionStatus:empty, #repairResult:empty { display: none; }

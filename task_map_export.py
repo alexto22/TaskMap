@@ -108,6 +108,51 @@ VERB = re.compile(
 )
 
 
+PURPOSE = re.compile(
+    r"\b(?:so (?:that )?(?:i|we|users) can|so that|in order to|(?:my|the) goal is(?: to)?|"
+    r"i mean|what i want is|it should be|i want (?:you )?to|the point is to)\b", re.I
+)
+
+
+def request_goal(text):
+    """Only emit curated phrases. A tool update must never set the user's goal."""
+    text = text.lower()
+    if not text:
+        return None
+    def has(pattern):
+        return re.search(r"\b(?:" + pattern + r")\b", text)
+
+    # Prefer an explicit purpose over an incidental action in the introduction.
+    purpose = PURPOSE.split(text)[-1]
+    if purpose != text and VERB.search(purpose):
+        label = task_label(purpose)
+        if label and not label.startswith(("Check ", "Review ")):
+            return label
+    if has(r"summar\w+|stage names?|labels?") and has(r"intent\w*|context|goals?|too generic"):
+        return "Make summaries reflect user goals"
+    if has(r"automatic\w*") and has(r"summari[sz]\w*|summaries"):
+        return "Automate thread summaries"
+    if has(r"how often|every minute|how frequently|when does") and has(r"run\w*|refresh\w*|sync\w*|updat\w*"):
+        return "Explain when updates run"
+    if has(r"similar tools|alternatives|other tools") and has(r"mind ?maps?|visuali[sz]\w*"):
+        return "Compare mapping tools"
+    if has(r"backtest\w*|blind|historical\w*") and has(r"outperform\w*|beat\w*|returns?") and has(r"market|index|benchmark"):
+        return "Test returns against the market"
+    if has(r"blind|validation|sample") and has(r"bias\w*|leakage"):
+        return "Assess validation bias"
+    if has(r"buy|sell|hold|trim") and has(r"reason\w*|explain|why"):
+        return "Explain investment decisions"
+    if has(r"holdings|portfolio") and has(r"review|each|every|analy[sz]e"):
+        return "Review portfolio holdings"
+    if has(r"live tracking|live updates?|live sync") and has(r"close|closed|background|offline"):
+        return "Verify background updates"
+    if has(r"duplicate\w*") and has(r"data|records?|rows?"):
+        return "Identify duplicate records"
+    if re.fullmatch(r"(?:please )?(?:continue|resume|go ahead|do it|yes|sure|sure go ahead)[. !]*", text):
+        return "Continue work"
+    return None
+
+
 def task_label(text):
     if not isinstance(text, str):
         return None
@@ -427,6 +472,12 @@ class Log:
         if item.get("type") in ("user_message", "UserMessage") and self.collect:
             brief = terra_excerpt(text, request=True)
             if brief and not t.get("request"):
+                # Preserve the original request fingerprint for existing cached maps.
+                extended = terra_excerpt(text, 560, request=True)
+                t["intent"] = request_goal(extended)
+                focus = PURPOSE.split(extended)
+                if len(focus) > 1 and len(focus[-1].split()) >= 3:
+                    t["focus"] = terra_excerpt(focus[-1], 84)
                 t["request"] = brief
         if item.get("type") in ("user_message", "UserMessage") and not t["action"]:
             t["action"] = category(text)
@@ -586,6 +637,11 @@ class Export:
                     if saved:
                         stage, label = saved
                         t["reviewed"] = saved
+                    elif t.get("intent") == "Continue work" and steps:
+                        stage = steps[-1]["stage"]
+                        label = "Continue work"
+                    elif t.get("intent") and t["intent"] != "Continue work":
+                        stage = label = t["intent"]
                     elif t.get("subject"):
                         stage = label = t["subject"]
                     elif steps and not t["action"]:
@@ -637,6 +693,12 @@ class Export:
         )
         if self.summaries:
             doc["summaries"] = self.summaries.update(threads, sources, doc["captured"])
+            # Follow the final cached stage on a bare "continue", even at the daily cap.
+            for row in threads:
+                covered = row.get("terra", {}).get("covered", 0)
+                for i, (_, turn) in enumerate(sources[row["id"]]):
+                    if i and i >= covered and turn.get("intent") == "Continue work" and not turn.get("reviewed"):
+                        row["turns"][i]["stage"] = row["turns"][i - 1]["stage"]
         return doc
 
 
@@ -935,7 +997,7 @@ def report(root):
             ),
             flush=True,
         )
-        if state["state"] in ("budget", "unknown"):
+        if state["state"] == "unknown":
             print("Automatic summaries resume at local midnight. Live tracking continues.", flush=True)
     return True
 
@@ -1063,6 +1125,34 @@ def stream(root, folder, export, dashboard=False):
             print("Live updates stopped.")
 
 
+def uninstall(root, erase_cache=False):
+    """Only remove recognized Task Map files in this one private scope."""
+    current = Path(__file__).absolute()
+    if current.name.startswith("helper-") and current.parent != root:
+        raise ValueError("This helper belongs to a different Task Map. Check CODEX_HOME.")
+    stop(root)
+    lock = try_lock(root)
+    if lock is None:
+        raise ValueError("Tracking restarted. Stop it before uninstalling.")
+    with lock:
+        files = []
+        names = ["pulse.html", "Task Map.html", "status.json", "pause-terra"]
+        if erase_cache:
+            names += ["terra-cache.json", "terra-goals-v2.json"]
+        for path in root.iterdir():
+            helper = re.fullmatch(r"helper-([0-9a-f]{64})[.]py", path.name)
+            if not helper and path.name not in names:
+                continue
+            if not private_file(path, root) or path.stat().st_nlink != 1:
+                raise ValueError("Unexpected file in the installation. No files removed.")
+            if helper and sha256(path.read_bytes()).hexdigest() != helper[1]:
+                raise ValueError("A helper was modified. No files removed.")
+            files.append(path)
+        for path in sorted(files, key=lambda p: p == current):
+            path.unlink()
+    print("Task Map uninstalled. " + ("Cached summaries erased." if erase_cache else "Cached summaries preserved."))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--anonymous", action="store_true", help="Omit thread titles")
@@ -1072,9 +1162,11 @@ def main():
     )
     parser.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--dashboard", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--erase-cache", action="store_true", help="Also erase cached summaries with --uninstall")
     mode = parser.add_mutually_exclusive_group(required=True)
     for flag, help_text in (
         ("setup", "Prepare and verify a live dashboard in Chrome with automatic Terra Medium summaries"),
+        ("uninstall", "Stop and remove this dashboard and its installed helpers"),
         ("pause-summaries", "Pause new Terra requests without stopping live tracking"),
         ("resume-summaries", "Resume automatic Terra Medium summaries"),
         ("start", "Start live tracking"),
@@ -1084,11 +1176,15 @@ def main():
     ):
         mode.add_argument("--" + flag, action="store_true", help=help_text)
     args = parser.parse_args()
+    if args.erase_cache and not args.uninstall:
+        parser.error("--erase-cache requires --uninstall")
     if len(args.thread) > LIMIT or len(set(args.thread)) != len(args.thread):
         raise ValueError("Choose up to 12 distinct threads.")
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     export = Export(home, args.thread, args.anonymous)
     root = control_folder(export)
+    if args.uninstall:
+        return uninstall(root, args.erase_cache)
     flag = root / "pause-terra"
     if args.pause_summaries:
         atomic(flag, b"")

@@ -107,6 +107,16 @@ const fixture = (name, text) => ({ name, mimeType: 'application/json', buffer: B
         shown.includes('--status') &&
         shown.includes('--stop'),
     )
+    assert(shown.includes('/releases/download/v0.2.0/TaskMap.py'))
+    assert(shown.includes('no daily request or token cap'))
+    await click('#repair > summary')
+    await click('#copyRepair')
+    const repair = await page.evaluate(() => window.copied)
+    assert(repair.includes(shown) && repair.includes('--forced-login-method'))
+    await click('#repair > summary')
+    const retry = page.waitForEvent('download')
+    await click('#copySetup')
+    assert.deepEqual(read(await (await retry).path()), code)
     assert.doesNotMatch(shown, /Downloads|snapshot|connect live map|drag the/i)
     await page.evaluate(() => {
       navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard denied'))

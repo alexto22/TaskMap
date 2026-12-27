@@ -238,9 +238,7 @@ function sync(state) {
             ? 'Terra ' + summaries.covered + '/' + summaries.total
             : state === 'paused' || state === 'unknown'
               ? 'Summaries paused'
-              : state === 'budget'
-                ? 'Daily limit'
-                : 'Check summaries'
+              : 'Check summaries'
     indicator.textContent = label
     indicator.hidden = !live
   }

@@ -257,18 +257,27 @@ class ServiceTest(unittest.TestCase):
         self.assertNotIn("p1", self.manager.records)
         self.assertEqual(self.stats["calls"], 1)
 
-    def test_shared_budget_across_scopes(self):
-        self.manager.ledger.write_text(json.dumps([dict(at=self.now - 90, input=7600, output=400)]))
-        self.assertEqual(self.tick(), "budget")
-        self.manager.ledger.write_text(json.dumps([dict(at=self.now - 90, input=1, output=10)] * 8))
-        self.assertEqual(self.tick(), "budget")
-        self.assertEqual(self.tick(86400), "working")
+    def test_no_daily_caps_and_shared_lock(self):
+        self.manager.ledger.write_text(json.dumps([dict(at=self.now - 90, input=1000, output=10)] * 8))
+        self.assertEqual(self.tick(), "working")
         second = self.base / "another"
         second.mkdir()
         self.assertNotEqual(self.tick(m=self.start(second)), "working")
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.tick(3), "current")
-        self.assertEqual(self.stats["calls"], 1)
+        self.assertEqual(self.stats["calls"], 9)
+        self.assertGreater(self.stats["input"], 8000)
+
+    def test_ignore_old_cache_then_reuse_fresh_result(self):
+        self.tick()
+        self.tick(3)
+        self.manager.path.rename(self.root / "terra-cache.json")
+        self.manager = self.start()
+        self.assertEqual(self.tick(61), "working")
+        self.assertEqual(self.tick(3), "current")
+        self.manager = self.start()
+        self.assertEqual(self.tick(61), "current")
+        self.assertEqual(len(self.calls), 2)
 
     def test_missing_usage_stops_more_requests(self):
         def missing(client, prompt):
@@ -466,10 +475,37 @@ class BundleTest(unittest.TestCase):
             self.assertEqual(len(child["turns"]), 10)
             self.assertNotIn("terra", child)
             self.assertFalse((root / "labels.json").exists())
-            self.assertTrue((root / "terra-cache.json").is_file())
+            self.assertTrue((root / "terra-goals-v2.json").is_file())
 
 
 class ValidationTest(unittest.TestCase):
+    def test_goals_before_activity(self):
+        for request, goal in [
+            ("Check data so that we can reduce false positives", "Reduce false positives"),
+            ("Check data for duplicate rows", "Identify duplicate records"),
+            ("Check live tracking after the window is closed", "Verify background updates"),
+            ("Check data for a blind test of returns against the index", "Test returns against the market"),
+            ("Make summaries capture the actual intention", "Make summaries reflect user goals"),
+            ("Check data", None),
+            ("Yes, remove the sidebar", None),
+            ("Continue", "Continue work"),
+        ]:
+            self.assertEqual(app.request_goal(request), goal)
+
+    def test_goal_context_in_delta(self):
+        xs = turns(2)
+        marks = t._snapshot(xs)
+        first = t._prepare(dict(id="p1"), xs, marks, None)
+        record = t._merge(first, t._decode(first, answer()), 42)
+        xs += turns(3)[-1:]
+        xs[-1][1].update(request="Check data", focus="reduce false positives")
+        job = t._prepare(dict(id="p1"), xs, t._snapshot(xs), record)
+        data = json.loads(job["prompt"].splitlines()[-1])
+        self.assertEqual(data["recent"], ["Draw the trails"])
+        self.assertEqual(data["prior"][0], "Create a hiking guide")
+        self.assertIn("reduce false positives", data["turns"][0][1])
+        self.assertEqual(job["allowed"], {3})
+
     def test_long_thread_and_bad_boundaries(self):
         xs = turns(900)
         job = t._prepare(dict(id="p1"), xs, t._snapshot(xs), None)
